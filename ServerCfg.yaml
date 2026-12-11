@@ -1,0 +1,20 @@
+forceUpdate:
+  minVersion: "0.0.0"
+
+announcements:
+  # 块标量会保留换行与特殊字符，适合多行正文；行标量需要对特殊字符做适当转义。
+  # Block scalars preserve newlines and special characters for multi-line text; plain scalars need proper escaping for special characters.
+  # 示例公告（仅供参考，不会被客户端显示）
+  - id: "example"   # string
+    title_zh: | # multiline string
+      示例：未发布公告
+    title_en: | # multiline string
+      Example: Unpublished Announcement
+    body_zh: | # multiline string
+      这是一个示例公告，仅用于说明配置格式。
+    body_en: | # multiline string
+      This is a sample announcement for format demonstration.
+    time: "2026-06-01T00:00:00Z" # ISO8601, e.g. 2026-05-20T12:00:00Z
+    position: normal # enum: normal | top | bottom
+    visible: false # bool (true | false)
+  # 示例公告结束

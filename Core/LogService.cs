@@ -76,7 +76,7 @@ internal static class LogService
         }
         catch (Exception ex)
         {
-            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "ericworkhub-log-error.txt"), SensitiveText.Redact(ex.Message) + Environment.NewLine); } catch { }
+            try { File.AppendAllText(ConfigService.LogFailurePath, SensitiveText.Redact(ex.Message) + Environment.NewLine); } catch { }
         }
         finally { if (output != null) await output.DisposeAsync(); }
     }

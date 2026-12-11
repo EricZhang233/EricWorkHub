@@ -1,5 +1,4 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
+using System.Diagnostics;
 
 namespace EricWorkHub;
 
@@ -9,54 +8,34 @@ internal static class DocumentLocation
 {
     public static bool TryParse(string location, out string target, out bool isCloud)
     {
-        target = string.Empty;
-        isCloud = false;
-        if (string.IsNullOrWhiteSpace(location)) return false;
-        location = location.Trim();
-        if (location.StartsWith("onenote:", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!TryParseResource(location[8..], out var note, out _)) return false;
-            target = "onenote:" + note;
-            isCloud = true;
-            return true;
-        }
-        int colon = location.IndexOf(':');
-        if (colon > 0 && OfficeSchemes.Contains(location[..colon], StringComparer.OrdinalIgnoreCase))
-        {
-            string[] parts = location[(colon + 1)..].Split('|');
-            if (parts.Length != 3 || (parts[0] != "ofv" && parts[0] != "ofe") || parts[1] != "u"
-                || !TryParseResource(parts[2], out var resource, out var remote) || !remote) return false;
-            target = location[..colon].ToLowerInvariant() + ":" + parts[0] + "|u|" + resource;
-            isCloud = true;
-            return true;
-        }
-        return TryParseResource(location, out target, out isCloud);
+        var resolved = Resolve(location);
+        target = resolved?.Target ?? string.Empty;
+        isCloud = resolved?.IsCloud ?? false;
+        return resolved != null;
     }
 
-    private static readonly string[] OfficeSchemes = ["ms-word", "ms-excel", "ms-powerpoint", "ms-visio", "ms-project", "ms-access", "ms-publisher"];
-    private static bool TryParseResource(string location, out string target, out bool isCloud)
+    internal static ResolvedDocumentLocation? Resolve(string location)
     {
-        target = string.Empty;
-        isCloud = false;
-        if (!Uri.TryCreate(location, UriKind.Absolute, out var uri)) return false;
-        if (uri.IsFile)
-        {
-            target = uri.LocalPath;
-            return Path.IsPathFullyQualified(target);
-        }
-        if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return false;
-        target = uri.AbsoluteUri;
-        isCloud = true;
-        return true;
+        if (string.IsNullOrWhiteSpace(location)) return null;
+        location = location.Trim();
+        return ParseResource(location) ?? AppPlatformCatalog.Default.ParseDocumentLocation(location);
+    }
+
+    internal static ResolvedDocumentLocation? ParseResource(string location)
+    {
+        if (!Uri.TryCreate(location, UriKind.Absolute, out var uri)) return null;
+        if (uri.IsFile) return Path.IsPathFullyQualified(uri.LocalPath) ? new(uri.LocalPath, uri, false) : null;
+        return uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps ? new(uri.AbsoluteUri, uri, true) : null;
     }
 
     public static string Identity(string location)
     {
-        if (!TryParse(location, out var target, out var cloud)) throw new ArgumentException("Unsupported document location");
-        if (!cloud) return "file:" + Path.GetFullPath(target).Replace('/', '\\').TrimEnd('\\').ToUpperInvariant();
-        if (target.StartsWith("onenote:", StringComparison.Ordinal)) return "onenote:" + Identity(target[8..]);
-        var uri = ResourceUri(target);
-        return uri.GetComponents(UriComponents.AbsoluteUri, UriFormat.UriEscaped);
+        var resolved = Resolve(location) ?? throw new ArgumentException("Unsupported document location");
+        var uri = resolved.Resource;
+        string identity = uri.IsFile
+            ? "file:" + Path.GetFullPath(uri.LocalPath).Replace('/', '\\').TrimEnd('\\').ToUpperInvariant()
+            : uri.GetComponents(UriComponents.AbsoluteUri, UriFormat.UriEscaped);
+        return resolved.IdentityPrefix + identity;
     }
 
     public static bool IsNetwork(string path)
@@ -67,10 +46,10 @@ internal static class DocumentLocation
         catch (IOException) { return true; }
     }
 
-    public static FileAvailability Availability(string path)
+    public static FileAvailability Availability(string path, bool allowDirectory = false)
     {
         if (IsNetwork(path)) return FileAvailability.Network;
-        try { return (File.GetAttributes(path) & FileAttributes.Directory) == 0 ? FileAvailability.Available : FileAvailability.Missing; }
+        try { return (File.GetAttributes(path) & FileAttributes.Directory) == 0 || allowDirectory ? FileAvailability.Available : FileAvailability.Missing; }
         catch (FileNotFoundException) { return FileAvailability.Missing; }
         catch (DirectoryNotFoundException) { return FileAvailability.Missing; }
         catch (UnauthorizedAccessException) { return FileAvailability.Network; }
@@ -81,9 +60,10 @@ internal static class DocumentLocation
 
     public static string Title(string location)
     {
-        if (!TryParse(location, out var target, out var cloud)) return location;
-        var uri = ResourceUri(target);
-        string path = cloud ? Uri.UnescapeDataString(uri.AbsolutePath) : target;
+        var resolved = Resolve(location);
+        if (resolved == null) return location;
+        var uri = resolved.Resource;
+        string path = resolved.IsCloud ? Uri.UnescapeDataString(uri.AbsolutePath) : resolved.Target;
         return string.IsNullOrWhiteSpace(Path.GetFileName(path)) ? uri.Host : Path.GetFileName(path);
     }
 
@@ -93,19 +73,43 @@ internal static class DocumentLocation
         return uri.IsFile ? uri.LocalPath : uri.GetLeftPart(UriPartial.Path);
     }
 
-    private static Uri ResourceUri(string location)
+    private static Uri ResourceUri(string location) => Resolve(location)?.Resource ?? throw new ArgumentException("Unsupported document location");
+}
+
+internal sealed record DocumentMenu(string CopyText, bool IsLink, bool IsWeb);
+
+internal static class DocumentActions
+{
+    public static DocumentMenu Menu(RecentItem item)
     {
-        if (location.StartsWith("onenote:", StringComparison.OrdinalIgnoreCase)) location = location[8..];
-        else if (location.Contains("|u|", StringComparison.Ordinal)) location = location[(location.IndexOf("|u|", StringComparison.Ordinal) + 3)..];
-        return new Uri(location, UriKind.Absolute);
+        var location = Resolve(item);
+        return new(location.Target, location.IsCloud, !location.Resource.IsFile);
     }
 
-    public static DateTimeOffset? ParseMruTimestamp(string raw)
+    public static ProcessStartInfo ContainingLocation(RecentItem item)
     {
-        var match = Regex.Match(raw, @"\[T([0-9A-Fa-f]{16})\]|^T([0-9A-Fa-f]{16})(?:\*|$)", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-        string hex = match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value;
-        if (!long.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var value) || value <= 0) return null;
-        try { return DateTimeOffset.FromFileTime(value); }
-        catch (ArgumentOutOfRangeException) { return null; }
+        var uri = Resolve(item).Resource;
+        if (!uri.IsFile) return new(new Uri(uri, ".").AbsoluteUri) { UseShellExecute = true };
+        string path = uri.LocalPath;
+        if (path.Contains('"')) throw new ArgumentException(Text.T("UnsupportedDocument"));
+        return new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"))
+        {
+            UseShellExecute = true,
+            Arguments = "/select,\"" + path + "\""
+        };
+    }
+
+    private static ResolvedDocumentLocation Resolve(RecentItem item) =>
+        DocumentLocation.Resolve(item.Location) ?? throw new ArgumentException(Text.T("UnsupportedDocument"));
+}
+
+internal static class SourcePath
+{
+    public static bool Exists(string path, bool directory)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        try { return ((File.GetAttributes(path) & FileAttributes.Directory) != 0) == directory; }
+        catch (FileNotFoundException) { return false; }
+        catch (DirectoryNotFoundException) { return false; }
     }
 }

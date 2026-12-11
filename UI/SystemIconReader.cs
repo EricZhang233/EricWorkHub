@@ -1,25 +1,28 @@
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace EricWorkHub;
 
 internal static class SystemIconReader
 {
+    private const uint DefaultIconAssociation = 15;
+    private const uint IgnoreUnknownAssociation = 0x400;
     public static byte[]? ForApplication(DetectedApp app) => WithCom(() =>
     {
-        if (!app.Definition.PreferPackagedVersion && AppAvailability.ExecutableExists(app.Executable)
-            && (ReadImage(app.Executable!) ?? ReadFileIcon(app.Executable!, false)) is { } classic)
-            return Selected(app.Definition.Key, "executable", classic);
-        if (app.AppUserModelId is { Length: > 0 } id && ReadImage("shell:AppsFolder\\" + id) is { } packaged)
-            return Selected(app.Definition.Key, "package", packaged);
-        if (!AppAvailability.ExecutableExists(app.Executable))
+        for (int index = 0; index < app.Targets.Count; index++)
         {
-            LogService.Write("Icon", $"Application icon has no usable source app={app.Definition.Key}", level: LogService.LogLevel.Debug);
-            return null;
+            var target = app.Targets[index];
+            if (!target.IsAvailable) continue;
+            if (target.Kind == AppTargetKind.Package && ReadImage("shell:AppsFolder\\" + target.Value) is { } packaged)
+                return Selected(app.Key, "package", packaged);
+            if (target.Kind == AppTargetKind.Executable && (ReadImage(target.Value) ?? ReadFileIcon(target.Value, false)) is { } executable)
+                return Selected(app.Key, index == 0 ? "executable" : "executable-fallback", executable);
         }
-        var fallback = ReadImage(app.Executable!) ?? ReadFileIcon(app.Executable!, false);
-        return fallback == null ? null : Selected(app.Definition.Key, "executable-fallback", fallback);
+        LogService.Write("Icon", $"Application icon has no usable source app={app.Key}", level: LogService.LogLevel.Debug);
+        return null;
     });
 
     private static byte[] Selected(string app, string source, byte[] bytes)
@@ -28,8 +31,48 @@ internal static class SystemIconReader
         return bytes;
     }
 
-    public static byte[]? ForExtension(string extension) => string.IsNullOrEmpty(extension) ? null
-        : WithCom(() => ReadFileIcon(extension, true));
+    public static byte[]? ForExtension(string extension) => WithCom(() =>
+        (extension.Length == 0 ? null : ReadRegisteredFileTypeIcon(extension)) ?? ReadFileIcon("document" + extension, true));
+
+    public static byte[]? ForSpecificExtension(string extension) => WithCom(() =>
+        ReadRegisteredFileTypeIcon(extension) ?? ReadSpecificShellFileTypeIcon(extension));
+
+    private static byte[]? ReadSpecificShellFileTypeIcon(string extension)
+    {
+        const uint useAttributesAndImageIndex = 0x4010;
+        var generic = new ShellFileInfo();
+        var typed = new ShellFileInfo();
+        uint size = (uint)Marshal.SizeOf<ShellFileInfo>();
+        string name = "document" + extension;
+        if (SHGetFileInfo("document", 0x80, ref generic, size, useAttributesAndImageIndex) == IntPtr.Zero
+            || SHGetFileInfo(name, 0x80, ref typed, size, useAttributesAndImageIndex) == IntPtr.Zero
+            || generic.IconIndex == typed.IconIndex) return null;
+        return ReadFileIcon(name, true);
+    }
+
+    private static byte[]? ReadRegisteredFileTypeIcon(string extension)
+    {
+        uint length = 0;
+        _ = AssocQueryStringW(IgnoreUnknownAssociation, DefaultIconAssociation, extension, null, null, ref length);
+        if (length is 0 or > 32768) return null;
+        var iconLocation = new StringBuilder((int)length);
+        if (AssocQueryStringW(IgnoreUnknownAssociation, DefaultIconAssociation, extension, null, iconLocation, ref length) != 0) return null;
+
+        string resource = Environment.ExpandEnvironmentVariables(iconLocation.ToString()).Trim();
+        int index = 0;
+        int separator = resource.LastIndexOf(',');
+        if (separator >= 0 && int.TryParse(resource.AsSpan(separator + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
+        {
+            resource = resource[..separator];
+            index = parsed;
+        }
+        resource = resource.Trim().TrimStart('@').Trim('"');
+        if (!Path.IsPathFullyQualified(resource) || DocumentLocation.IsNetwork(resource)) return null;
+
+        int result = SHDefExtractIconW(resource, index, 0, out var icon, IntPtr.Zero, 48);
+        try { return result == 0 && icon != IntPtr.Zero ? EncodeIcon(icon) : null; }
+        finally { if (icon != IntPtr.Zero) DestroyIcon(icon); }
+    }
 
     private static byte[]? WithCom(Func<byte[]?> read)
     {
@@ -91,11 +134,16 @@ internal static class SystemIconReader
         try
         {
             if (SHGetFileInfo(target, fileType ? 0x80u : 0u, ref info, (uint)Marshal.SizeOf<ShellFileInfo>(), 0x100u | (fileType ? 0x10u : 0u)) == IntPtr.Zero || info.Icon == IntPtr.Zero) return null;
-            using var icon = Icon.FromHandle(info.Icon);
-            using var bitmap = icon.ToBitmap();
-            return Encode(bitmap);
+            return EncodeIcon(info.Icon);
         }
         finally { if (info.Icon != IntPtr.Zero) DestroyIcon(info.Icon); }
+    }
+
+    private static byte[] EncodeIcon(IntPtr handle)
+    {
+        using var icon = Icon.FromHandle(handle);
+        using var bitmap = icon.ToBitmap();
+        return Encode(bitmap);
     }
 
     private static byte[] Encode(Bitmap bitmap)
@@ -133,6 +181,10 @@ internal static class SystemIconReader
     private static extern int SHCreateItemFromParsingName(string name, IntPtr bindingContext, ref Guid id, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory? item);
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr SHGetFileInfo(string path, uint attributes, ref ShellFileInfo info, uint size, uint flags);
+    [DllImport("shlwapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int AssocQueryStringW(uint flags, uint value, string association, string? extra, StringBuilder? result, ref uint length);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int SHDefExtractIconW(string path, int index, uint flags, out IntPtr largeIcon, IntPtr smallIcon, uint iconSize);
     [DllImport("gdi32.dll", EntryPoint = "GetObjectW")] private static extern int GetObject(IntPtr value, int size, out NativeBitmap bitmap);
     [DllImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DeleteObject(IntPtr value);
     [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyIcon(IntPtr icon);

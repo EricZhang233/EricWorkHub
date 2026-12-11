@@ -1,0 +1,50 @@
+<UserControl
+    x:Class="EricWorkHub.SettingsFlyoutControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:EricWorkHub">
+    <StackPanel Width="300" Spacing="8">
+        <TextBlock Text="{x:Bind local:Text.T('Settings')}" FontSize="20" FontWeight="SemiBold"
+                   AutomationProperties.HeadingLevel="Level1"/>
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="40">
+            <FontIcon Glyph="&#xE8A5;" FontSize="16" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{x:Bind local:Text.T('SettingsDocumentOpening')}" VerticalAlignment="Center"/>
+            <ComboBox x:Name="DocumentOpeningSelector" Grid.Column="2" MinWidth="136" VerticalAlignment="Center"
+                      AutomationProperties.Name="{x:Bind local:Text.T('SettingsDocumentOpening')}" SelectionChanged="DocumentOpening_SelectionChanged">
+                <ComboBoxItem Content="{x:Bind local:Text.T('DocumentOpeningPlatform')}"/>
+                <ComboBoxItem Content="{x:Bind local:Text.T('DocumentOpeningWindows')}"/>
+            </ComboBox>
+        </Grid>
+        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" MinHeight="38">
+            <FontIcon Glyph="&#xE8D7;" FontSize="16" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <TextBlock Text="{x:Bind local:Text.T('GitHubToken')}"/>
+                <TextBlock x:Name="TokenStatus" Style="{ThemeResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+            </StackPanel>
+            <Button x:Name="EditTokenButton" Grid.Column="2" Content="{x:Bind local:Text.T('EditToken')}" Click="EditToken_Click"/>
+        </Grid>
+        <StackPanel x:Name="TokenEditor" Visibility="Collapsed" Spacing="8">
+            <TextBlock Text="{x:Bind local:Text.T('GitHubTokenHelp')}" Style="{ThemeResource CaptionTextBlockStyle}" TextWrapping="Wrap"/>
+            <PasswordBox x:Name="TokenBox" PasswordRevealMode="Hidden" MaxLength="512"
+                         PlaceholderText="{x:Bind local:Text.T('GitHubTokenPlaceholder')}"
+                         AutomationProperties.Name="{x:Bind local:Text.T('GitHubToken')}"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Content="{x:Bind local:Text.T('SaveToken')}" Click="SaveToken_Click" Style="{StaticResource AccentButtonStyle}"/>
+                <Button Content="{x:Bind local:Text.T('CancelToken')}" Click="CancelToken_Click"/>
+                <Button x:Name="ClearTokenButton" Content="{x:Bind local:Text.T('ClearToken')}" Click="ClearToken_Click"/>
+            </StackPanel>
+            <HyperlinkButton Padding="0" Content="{x:Bind local:Text.T('CreateToken')}"
+                             NavigateUri="https://github.com/settings/personal-access-tokens/new"/>
+        </StackPanel>
+        <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}"/>
+        <Button HorizontalAlignment="Center" HorizontalContentAlignment="Center" MinHeight="36" Padding="14,6" Click="OpenCache_Click"
+                AutomationProperties.Name="{x:Bind local:Text.T('OpenCache')}">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <FontIcon Glyph="&#xE8B7;" FontSize="16" VerticalAlignment="Center"/>
+                <TextBlock Text="{x:Bind local:Text.T('SettingsCacheFolder')}" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Button>
+    </StackPanel>
+</UserControl>

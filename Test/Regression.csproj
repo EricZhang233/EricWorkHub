@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
     <UseAppHost>false</UseAppHost>
     <TargetFramework>net10.0-windows10.0.26100</TargetFramework>
-    <SupportedOSPlatformVersion>10.0.19044.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion>10.0.26100.0</SupportedOSPlatformVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>EricWorkHub.Tests</AssemblyName>
@@ -12,10 +12,19 @@
     <Reference Include="Microsoft.CodeAnalysis"><HintPath>$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll</HintPath></Reference>
     <Reference Include="Microsoft.CodeAnalysis.CSharp"><HintPath>$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll</HintPath></Reference>
     <Compile Include="../Core/**/*.cs" Exclude="../Core/bin/**;../Core/obj/**" LinkBase="Core"/>
+    <Compile Include="../Components/AppPlatform/**/*.cs" Exclude="../Components/AppPlatform/**/bin/**;../Components/AppPlatform/**/obj/**" LinkBase="AppPlatform"/>
+    <_PlatformSource Include="../Components/AppPlatform/*.cs">
+      <PlatformName>%(Filename)</PlatformName>
+    </_PlatformSource>
+    <_TestsWithoutPlatform Include="AppPlatform/*/*.cs">
+      <PlatformName>$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName('%(Identity)'))))</PlatformName>
+    </_TestsWithoutPlatform>
+    <_TestsWithoutPlatform Remove="@(_PlatformSource)" MatchOnMetadata="PlatformName"/>
+    <Compile Remove="@(_TestsWithoutPlatform)"/>
     <Compile Include="../Version.cs" Link="Version.cs"/>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.8"/>
     <PackageReference Include="YamlDotNet" Version="18.1.0"/>
     <PackageReference Include="System.Drawing.Common" Version="10.0.14"/>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.14"/>
     <EmbeddedResource Include="../text.yaml" LogicalName="EricWorkHub.text.yaml"/>
     <Compile Include="../UI/StableList.cs" Link="UI/StableList.cs"/>
     <Compile Include="../UI/SystemIconReader.cs" Link="UI/SystemIconReader.cs"/>

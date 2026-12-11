@@ -1,10 +1,12 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using System.Collections.ObjectModel;
 using System.Runtime.InteropServices;
 using WinRT.Interop;
@@ -13,23 +15,33 @@ namespace EricWorkHub;
 
 public sealed partial class MainWindow : Window
 {
-    public ObservableCollection<OfficeAppItem> OfficeApps { get; } = new();
     public ObservableCollection<RecentItemViewModel> RecentItems { get; } = new();
     private readonly DispatcherQueueTimer _timer;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly HubService _hub = new();
     private readonly OperationService _operations = new();
-    private readonly OfficeManagerService _officeManager = new();
+    private readonly List<PlatformTab> _platformTabs = [];
     private readonly IconService _icons = new();
     private readonly ForegroundRefreshPolicy _refresh = new();
-    private bool _closed, _artCraftSelected, _officeManagerBusy, _applicationsLoaded;
+    private readonly Windows.UI.ViewManagement.UISettings _animationSettings = new();
+    private bool _closed, _applicationsLoaded;
+    private PlatformTab? _selectedPlatformTab;
+    private HashSet<string> _refreshWarnings = new(StringComparer.Ordinal);
     private XamlRoot? _titleBarXamlRoot;
+    private Flyout? _settingsFlyout;
+    private Storyboard? _applicationSwitchAnimation;
     private IntPtr _windowIcon;
     private WindowStateTracker? _windowState;
+
+    private sealed record PlatformTab(IAppPlatform Platform, RadioButton Button, TextBlock Label, ListView List,
+        ObservableCollection<ApplicationItemViewModel> Items, int Index);
 
     public MainWindow()
     {
         InitializeComponent();
+        AnnouncementsControl.RefreshRequested += () => _ = RefreshCloudAsync();
+        AnnouncementsControl.ReadFailed += () => ShowWarning(Text.T("AnnouncementReadFailed"));
+        InitializePlatformTabs();
         DocumentPanel.ResizeRequested += DocumentPanel_ResizeRequested;
         InitializeTitleBar();
         LoadWindowState();
@@ -41,6 +53,46 @@ public sealed partial class MainWindow : Window
 
         ApplyApps(_hub.Snapshot.Apps, false);
         ApplyApplicationTab();
+    }
+
+    private void InitializePlatformTabs()
+    {
+        foreach (var platform in _hub.Platforms)
+        {
+            int index = _platformTabs.Count;
+            string name = platform.Info.Label;
+            var label = new TextBlock
+            {
+                Text = name, FontSize = 13, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            var button = new RadioButton
+            {
+                GroupName = "ApplicationTabs", Style = (Style)Application.Current.Resources["ApplicationSwitchSegmentStyle"], Content = label
+            };
+            AutomationProperties.SetName(button, name);
+            button.Click += ApplicationTab_Click;
+            button.ContextRequested += ApplicationTab_ContextRequested;
+            button.PreviewKeyDown += ApplicationTab_KeyDown;
+
+            var items = new ObservableCollection<ApplicationItemViewModel>();
+            var list = new ListView
+            {
+                Style = (Style)ApplicationPanel.Resources["ApplicationListStyle"],
+                ItemTemplate = (DataTemplate)ApplicationPanel.Resources["ApplicationItemTemplate"],
+                ItemsSource = items, ItemContainerTransitions = new TransitionCollection(), Visibility = Visibility.Collapsed
+            };
+            list.ItemClick += ApplicationList_ItemClick;
+            var tab = new PlatformTab(platform, button, label, list, items, index);
+            button.Tag = tab;
+            ApplicationSegments.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(button, index);
+            ApplicationSegments.Children.Add(button);
+            ApplicationLists.Children.Add(list);
+            _platformTabs.Add(tab);
+        }
+        _selectedPlatformTab = _platformTabs.FirstOrDefault();
+        ApplicationSwitch.Visibility = _selectedPlatformTab == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void InitializeTitleBar()
@@ -106,8 +158,92 @@ public sealed partial class MainWindow : Window
     {
         if (sender is TextBlock text) text.Text = Text.T("Author");
     }
+    private async void StorePage_Click(object sender, RoutedEventArgs e) => RenderOperation(await _operations.OpenStorePageAsync());
     private async void ProjectLink_Click(object sender, RoutedEventArgs e) => RenderOperation(await _operations.OpenProjectAsync(false));
+    private async void NewIssue_Click(object sender, RoutedEventArgs e) => RenderOperation(await _operations.OpenNewIssueAsync());
     private async void ReleasesLink_Click(object sender, RoutedEventArgs e) => RenderOperation(await _operations.OpenProjectAsync(true));
+
+    private async void Privacy_Click(object sender, RoutedEventArgs e)
+    {
+        using var operation = LogService.StartOperation("UI", "Open privacy and permissions dialog");
+        try
+        {
+            await _dialogGate.WaitAsync(_shutdown.Token);
+            try
+            {
+                if (_closed || Content is not FrameworkElement { XamlRoot: { } root }) return;
+                var scroll = new ScrollViewer
+                {
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    VerticalScrollMode = ScrollMode.Enabled,
+                    HorizontalScrollMode = ScrollMode.Disabled,
+                    MaxHeight = Math.Clamp(root.Size.Height - 140, 80, 400),
+                    Content = new StackPanel
+                    {
+                        Margin = new Thickness(0, 0, 16, 0),
+                        Spacing = 12,
+                        Children =
+                        {
+                            new TextBlock
+                            {
+                                Text = Text.T(Distribution.IsStoreBuild ? "StorePrivacyContent" : "PrivacyContent"),
+                                TextWrapping = TextWrapping.Wrap,
+                                IsTextSelectionEnabled = true
+                            },
+                            new HyperlinkButton
+                            {
+                                Content = Text.T("PrivacyPolicyLink"),
+                                NavigateUri = new Uri("https://ericzhang233.github.io/EricWorkHub/"),
+                                Padding = new Thickness(0)
+                            }
+                        }
+                    }
+                };
+                await new ContentDialog
+                {
+                    Title = Text.T("PrivacyTitle"),
+                    Content = scroll,
+                    CloseButtonText = Text.T("UpdateClose"),
+                    DefaultButton = ContentDialogButton.Close,
+                    XamlRoot = root,
+                    FullSizeDesired = false
+                }.ShowAsync();
+            }
+            finally { _dialogGate.Release(); }
+        }
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
+        catch (Exception ex) { LogService.Write("UI", "Privacy and permissions dialog failed", ex, level: LogService.LogLevel.Warn); }
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        _settingsFlyout ??= CreateSettingsFlyout();
+        ((SettingsFlyoutControl)_settingsFlyout.Content).Sync(ConfigService.DocumentOpening, GitHubCredentials.Token.Length != 0);
+        MoreMenuFlyout.Hide();
+        _settingsFlyout.ShowAt(BtnMore);
+        LogService.Write("UI", "Settings opened");
+    }
+
+    private Flyout CreateSettingsFlyout()
+    {
+        var settings = new SettingsFlyoutControl();
+        settings.DocumentOpeningRequested += mode =>
+        {
+            if (ConfigService.TrySaveDocumentOpening(mode)) return;
+            settings.Sync(ConfigService.DocumentOpening, GitHubCredentials.Token.Length != 0);
+            ShowWarning(Text.T("SettingsSaveFailed"));
+        };
+        settings.OpenCacheRequested += async () => RenderOperation(await _operations.OpenCacheAsync());
+        settings.GitHubTokenRequested += value =>
+        {
+            if (!GitHubCredentials.IsValid(value)) { ShowWarning(Text.T("GitHubTokenInvalid")); return; }
+            if (GitHubCredentials.TrySave(value)) settings.SyncToken(value.Length != 0);
+            else ShowWarning(Text.T("SettingsSaveFailed"));
+        };
+        var flyout = new Flyout { Content = settings, Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
+        flyout.Closed += (_, _) => settings.ResetTokenEditor();
+        return flyout;
+    }
 
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr parameter, IntPtr value);
@@ -125,7 +261,11 @@ public sealed partial class MainWindow : Window
         bool gained = _refresh.SetActive(args.WindowActivationState != WindowActivationState.Deactivated);
         if (_refresh.RunTimer) _timer.Start();
         else _timer.Stop();
-        if (gained) _ = RefreshAsync();
+        if (gained)
+        {
+            _ = RefreshAsync();
+            _ = StartUpdateCheckAsync();
+        }
     }
 
     private async Task RefreshAsync()
@@ -145,8 +285,9 @@ public sealed partial class MainWindow : Window
             if (!_closed && snapshot != null)
             {
                 ApplyRecent(snapshot.Documents);
-                Notification.IsOpen = snapshot.Warnings.Count > 0;
-                if (snapshot.Warnings.Count > 0) ShowWarning(string.Join(Text.T("MessageSeparator"), snapshot.Warnings));
+                var newWarnings = snapshot.Warnings.Where(warning => !_refreshWarnings.Contains(warning)).ToArray();
+                _refreshWarnings = snapshot.Warnings.ToHashSet(StringComparer.Ordinal);
+                if (newWarnings.Length != 0) ShowWarning(string.Join(Text.T("MessageSeparator"), newWarnings));
                 UpdateAppsEmptyState();
             }
         }
@@ -162,20 +303,27 @@ public sealed partial class MainWindow : Window
     private void ApplyApps(IReadOnlyList<DetectedApp> apps, bool force)
     {
         _icons.SetApplications(apps, force);
-        StableList.Apply(OfficeApps, apps, item => item.Model.Definition.Key, app => app.Definition.Key, app =>
+        var byPlatform = apps.ToLookup(app => app.PlatformId, StringComparer.Ordinal);
+        foreach (var tab in _platformTabs)
+            ApplyApplicationList(tab.Items, byPlatform[tab.Platform.Info.Id].ToArray(), force);
+    }
+
+    private void ApplyApplicationList(ObservableCollection<ApplicationItemViewModel> items, IReadOnlyList<DetectedApp> apps, bool force)
+    {
+        StableList.Apply(items, apps, item => item.Model.Key, app => app.Key, app =>
         {
-            var item = new OfficeAppItem(app);
+            var item = new ApplicationItemViewModel(app);
             _ = LoadAppIconAsync(item);
             return item;
         }, (item, app) =>
         {
-            bool reload = force || item.Icon == null || item.Model.Executable != app.Executable || item.Model.AppUserModelId != app.AppUserModelId;
+            bool reload = force || item.Icon == null || !item.Model.Targets.SequenceEqual(app.Targets);
             item.Update(app);
             if (reload) _ = LoadAppIconAsync(item);
         });
     }
 
-    private async Task LoadAppIconAsync(OfficeAppItem item)
+    private async Task LoadAppIconAsync(ApplicationItemViewModel item)
     {
         int request = ++item.IconRequest;
         try
@@ -198,57 +346,90 @@ public sealed partial class MainWindow : Window
 
     private void UpdateAppsEmptyState()
     {
-        AppsEmpty.Visibility = !_artCraftSelected && _applicationsLoaded && OfficeApps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        string? key = _applicationsLoaded && _selectedPlatformTab is { Items.Count: 0 } tab ? tab.Platform.Info.EmptyTextKey : null;
+        if (key != null) AppsEmpty.Text = Text.T(key);
+        AppsEmpty.Visibility = key == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void ApplyApplicationTab()
+    private void ApplyApplicationTab(PlatformTab? previous = null)
     {
-        MsOfficeTab.IsChecked = !_artCraftSelected;
-        ArtCraftTab.IsChecked = _artCraftSelected;
-        Grid.SetColumn(ApplicationSwitchSelection, _artCraftSelected ? 1 : 0);
-        MsOfficeTabLabel.FontWeight = _artCraftSelected ? Microsoft.UI.Text.FontWeights.Normal : Microsoft.UI.Text.FontWeights.SemiBold;
-        ArtCraftTabLabel.FontWeight = _artCraftSelected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
-        MsOfficeTabLabel.Opacity = _artCraftSelected ? 0.6 : 1;
-        ArtCraftTabLabel.Opacity = _artCraftSelected ? 1 : 0.6;
-        OfficeList.Visibility = _artCraftSelected ? Visibility.Collapsed : Visibility.Visible;
-        ArtCraftPanel.Visibility = _artCraftSelected ? Visibility.Visible : Visibility.Collapsed;
+        if (_selectedPlatformTab is { } selectedTab)
+        {
+            Grid.SetColumn(ApplicationSwitchSelection, selectedTab.Index);
+            if (previous != null) AnimateApplicationSwitch(previous.Index, selectedTab.Index);
+        }
+        foreach (var tab in _platformTabs)
+        {
+            bool selected = ReferenceEquals(tab, _selectedPlatformTab);
+            tab.Button.IsChecked = selected;
+            string tooltip = tab.Platform.Info.Tooltip(selected);
+            ToolTipService.SetToolTip(tab.Button, new TextBlock { Text = tooltip, TextWrapping = TextWrapping.Wrap, MaxWidth = 300 });
+            AutomationProperties.SetHelpText(tab.Button, tooltip);
+            tab.Label.FontWeight = selected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+            tab.Label.Opacity = selected ? 1 : 0.6;
+            tab.List.Visibility = selected ? Visibility.Visible : Visibility.Collapsed;
+        }
         UpdateAppsEmptyState();
     }
 
-    private void SelectApplicationTab(bool artCraft)
+    private void SelectApplicationTab(PlatformTab tab)
     {
-        bool changed = _artCraftSelected != artCraft;
-        _artCraftSelected = artCraft;
-        ApplyApplicationTab();
-        if (changed) LogService.Write("UI", $"Application tab selected tab={(artCraft ? "ArtCraft" : "MsOffice")}");
+        var previous = _selectedPlatformTab;
+        if (ReferenceEquals(previous, tab)) return;
+        _selectedPlatformTab = tab;
+        ApplyApplicationTab(previous);
+        LogService.Write("UI", $"Application tab selected platform={tab.Platform.Info.Id}");
     }
 
-    private void ApplicationTab_Click(object sender, RoutedEventArgs args)
+    private void AnimateApplicationSwitch(int previous, int current)
     {
-        if (_closed) return;
-        bool artCraft = ReferenceEquals(sender, ArtCraftTab);
-        bool alreadySelected = _artCraftSelected == artCraft;
-        SelectApplicationTab(artCraft);
-        if (alreadySelected && !artCraft) ShowOfficeManagerMenu();
+        double offset = ApplicationSwitchOffset.X + (previous - current) * ApplicationSwitchSelection.ActualWidth;
+        _applicationSwitchAnimation?.Stop();
+        if (!_animationSettings.AnimationsEnabled || Math.Abs(offset) < 0.5) return;
+
+        var slide = new DoubleAnimation
+        {
+            From = offset,
+            To = 0,
+            Duration = new Duration(TimeSpan.FromMilliseconds(180)),
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+        Storyboard.SetTarget(slide, ApplicationSwitchOffset);
+        Storyboard.SetTargetProperty(slide, nameof(TranslateTransform.X));
+        _applicationSwitchAnimation = new Storyboard();
+        _applicationSwitchAnimation.Children.Add(slide);
+        _applicationSwitchAnimation.Begin();
     }
 
-    private void ApplicationTab_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    private async void ApplicationTab_Click(object sender, RoutedEventArgs args)
+    {
+        if (_closed || sender is not RadioButton { Tag: PlatformTab tab }) return;
+        if (ReferenceEquals(tab, _selectedPlatformTab)) await OpenApplicationManagerAsync(tab.Platform);
+        else SelectApplicationTab(tab);
+    }
+
+    private async void ApplicationTab_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
         args.Handled = true;
-        if (ReferenceEquals(sender, MsOfficeTab)) ShowOfficeManagerMenu();
+        if (sender is RadioButton { Tag: PlatformTab tab }) await OpenApplicationManagerAsync(tab.Platform);
     }
 
     private void ApplicationTab_KeyDown(object sender, KeyRoutedEventArgs args)
     {
-        bool? artCraft = args.Key switch
+        if (sender is not RadioButton { Tag: PlatformTab tab }) return;
+        int? index = args.Key switch
         {
-            Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Up or Windows.System.VirtualKey.Home => false,
-            Windows.System.VirtualKey.Right or Windows.System.VirtualKey.Down or Windows.System.VirtualKey.End => true,
+            Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Up => Math.Max(0, tab.Index - 1),
+            Windows.System.VirtualKey.Right or Windows.System.VirtualKey.Down => Math.Min(_platformTabs.Count - 1, tab.Index + 1),
+            Windows.System.VirtualKey.Home => 0,
+            Windows.System.VirtualKey.End => _platformTabs.Count - 1,
             _ => null
         };
-        if (!artCraft.HasValue) return;
-        SelectApplicationTab(artCraft.Value);
-        (_artCraftSelected ? ArtCraftTab : MsOfficeTab).Focus(FocusState.Keyboard);
+        if (!index.HasValue) return;
+        var selected = _platformTabs[index.Value];
+        SelectApplicationTab(selected);
+        selected.Button.Focus(FocusState.Keyboard);
         args.Handled = true;
     }
 
@@ -296,66 +477,57 @@ public sealed partial class MainWindow : Window
         if (args.TryGetPosition(element, out var position)) menu.ShowAt(element, new FlyoutShowOptions { Position = position });
         else menu.ShowAt(element);
     }
-    private async void OfficeList_ItemClick(object sender, ItemClickEventArgs e)
+    private async void ApplicationList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is not OfficeAppItem app) return;
+        if (e.ClickedItem is not ApplicationItemViewModel app) return;
         RenderOperation(await _operations.OpenAppAsync(app.Model));
     }
 
-    private void ShowOfficeManagerMenu()
-    {
-        try
-        {
-            if (_closed) return;
-            var menu = new MenuFlyout();
-            var repair = new MenuFlyoutItem { Text = Text.T("OfficeManagerRepair"), Icon = new FontIcon { Glyph = "\uE90F" }, IsEnabled = !_officeManagerBusy };
-            var install = new MenuFlyoutItem { Text = Text.T("OfficeManagerInstall"), Icon = new FontIcon { Glyph = "\uE896" }, IsEnabled = !_officeManagerBusy };
-            repair.Click += async (_, _) => await RunOfficeManagerAsync(OfficeManagerAction.Repair);
-            install.Click += async (_, _) => await RunOfficeManagerAsync(OfficeManagerAction.Install);
-            menu.Items.Add(repair);
-            menu.Items.Add(install);
-            menu.ShowAt(MsOfficeTab);
-            LogService.Write("OfficeManager", "Office maintenance menu opened from application tab");
-        }
-        catch (Exception ex)
-        {
-            LogService.Write("OfficeManager", "Office manager menu unavailable", ex, level: LogService.LogLevel.Error);
-            if (!_closed) ShowWarning(Text.T("OfficeManagerFailed"));
-        }
-    }
-
-    private async Task RunOfficeManagerAsync(OfficeManagerAction action)
-    {
-        if (_officeManagerBusy) return;
-        _officeManagerBusy = true;
-        try { RenderOfficeManager(await _officeManager.RunAsync(action, _shutdown.Token)); }
-        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
-        finally { _officeManagerBusy = false; }
-    }
-
-    private void RenderOfficeManager(OfficeManagerResult result)
+    private async Task OpenApplicationManagerAsync(IAppPlatform platform)
     {
         if (_closed) return;
-        if (result.Process is { } process)
+        NotificationMessage? status = null;
+        bool complete = false;
+        var progress = new Progress<AppPlatformProgress>(update =>
         {
-            if (!OfficeWindowActivator.Activate(process)) ShowOfficeManagerMessage(Text.T("OfficeManagerRunning"), false);
+            if (_closed || complete) return;
+            string message = update.Percent is { } percent ? Text.F("ManagerPercent", update.Message, percent) : update.Message;
+            if (status == null) status = Notifications.BeginProgress(message, update.Percent);
+            else status.UpdateProgress(message, update.Percent);
+        });
+        try
+        {
+            var result = await platform.OpenManagerAsync(_shutdown.Token, progress);
+            if (result.Message != null)
+                Notify(result.Message, result.Kind switch
+                {
+                    AppPlatformMessageKind.Success => NotificationLevel.Success,
+                    AppPlatformMessageKind.Error => NotificationLevel.Error,
+                    _ => NotificationLevel.Info
+                });
         }
-        else if (result.Message != null) ShowOfficeManagerMessage(result.Message, result.IsError);
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            LogService.Write("UI", $"Platform manager failed platform={platform.Info.Id}", ex, level: LogService.LogLevel.Warn);
+            ShowWarning(Text.F("PlatformManagerFailed", platform.Info.Label));
+        }
+        finally
+        {
+            complete = true;
+            if (!_closed) Notifications.EndProgress(status);
+        }
     }
-    private void ShowOfficeManagerMessage(string message, bool error)
-    {
-        Notification.Message = message;
-        Notification.Severity = error ? InfoBarSeverity.Warning : InfoBarSeverity.Informational;
-        Notification.IsOpen = true;
-    }
+
     private async void RecentList_ItemClick(object sender, ItemClickEventArgs e)
     {
         if (e.ClickedItem is RecentItemViewModel item)
-            RenderOperation(await _operations.OpenDocumentAsync(item.Model));
+            RenderOperation(await _operations.OpenDocumentAsync(item.Model, _selectedPlatformTab?.Platform, _hub.Snapshot.Apps,
+                ConfigService.DocumentOpening));
     }
-    private async void OpenLogsButton_Click(object sender, RoutedEventArgs e) => RenderOperation(await _operations.OpenLogsAsync());
-    private void RenderOperation(string? error) { if (!_closed && error != null) ShowWarning(error); }
-    private void ShowWarning(string message) { Notification.Message = message; Notification.Severity = InfoBarSeverity.Warning; Notification.IsOpen = true; }
+    private void RenderOperation(string? error) { if (error != null) ShowWarning(error); }
+    private void ShowWarning(string message) => Notify(message, NotificationLevel.Error);
+    private void Notify(string message, NotificationLevel level) { if (!_closed) Notifications.Notify(message, level); }
 
     private void DocumentPanel_ResizeRequested(object? sender, double delta) => SetColumnWidth(LeftColumn.Width.Value + delta);
     private void SetColumnWidth(double width) => LeftColumn.Width = new GridLength(Math.Clamp(width, LeftColumn.MinWidth, LeftColumn.MaxWidth));
@@ -404,6 +576,8 @@ public sealed partial class MainWindow : Window
     {
         WindowChanged(AppWindow, null!);
         _closed = true;
+        _applicationSwitchAnimation?.Stop();
+        Notifications.Clear();
         DocumentPanel.ResizeRequested -= DocumentPanel_ResizeRequested;
         _refresh.Close();
         AppWindow.Changed -= WindowChanged;

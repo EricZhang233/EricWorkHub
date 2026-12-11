@@ -6,7 +6,6 @@
     <Grid Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="48"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <Grid x:Name="TitleBarGrid" Background="Transparent" Canvas.ZIndex="1000" AllowDrop="False">
@@ -22,107 +21,118 @@
                 </StackPanel>
             </Grid>
             <StackPanel x:Name="TitleBarActionsPanel" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
+                <local:AnnouncementFlyoutControl x:Name="AnnouncementsControl"/>
                 <Button x:Name="BtnMore" Style="{StaticResource TitleBarButtonStyle}" ToolTipService.ToolTip="{x:Bind local:Text.T('More')}" AutomationProperties.Name="{x:Bind local:Text.T('More')}">
                     <FontIcon Glyph="&#xE712;" FontSize="16"/>
                     <Button.Flyout>
                         <MenuFlyout x:Name="MoreMenuFlyout" Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Text="{x:Bind local:Text.T('Settings')}" Click="Settings_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE713;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
                             <MenuFlyoutSeparator/>
-                            <MenuFlyoutItem Text="{x:Bind local:Text.T('OpenLogs')}" Click="OpenLogsButton_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A5;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="CheckForUpdatesItem" Text="{x:Bind local:Text.T('UpdateCheck')}" Click="UpdateCheck_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE777;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem Text="{x:Bind local:Text.T('UpdateHistory')}" Click="UpdateHistory_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE81C;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
                             <MenuFlyoutSeparator/>
-                            <MenuFlyoutItem Text="{x:Bind local:Text.T('Project')}" Click="ProjectLink_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE80F;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
                             <MenuFlyoutItem Text="{x:Bind local:Text.T('Releases')}" Click="ReleasesLink_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE81C;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem Text="{x:Bind local:Text.T('PrivacyMenu')}" Click="Privacy_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8D7;"/></MenuFlyoutItem.Icon></MenuFlyoutItem>
                             <MenuFlyoutSeparator/>
-                            <MenuFlyoutItem Click="ProjectLink_Click" AutomationProperties.Name="{x:Bind local:Text.T('About')}">
-                                <MenuFlyoutItem.Template>
-                                    <ControlTemplate>
-                                        <Grid Padding="12,8" Background="Transparent">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <MenuFlyoutSubItem Text="EricWorkHub" AutomationProperties.Name="{x:Bind local:Text.T('About')}">
+                                <MenuFlyoutSubItem.Template>
+                                    <ControlTemplate TargetType="MenuFlyoutSubItem">
+                                        <Grid x:Name="LayoutRoot" Padding="12,8" Background="Transparent" CornerRadius="4">
+                                            <VisualStateManager.VisualStateGroups>
+                                                <VisualStateGroup x:Name="CommonStates">
+                                                    <VisualState x:Name="Normal"/>
+                                                    <VisualState x:Name="PointerOver">
+                                                        <VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource MenuFlyoutSubItemBackgroundPointerOver}"/></VisualState.Setters>
+                                                    </VisualState>
+                                                    <VisualState x:Name="Pressed">
+                                                        <VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource MenuFlyoutSubItemBackgroundPressed}"/></VisualState.Setters>
+                                                    </VisualState>
+                                                    <VisualState x:Name="SubMenuOpened">
+                                                        <VisualState.Setters><Setter Target="LayoutRoot.Background" Value="{ThemeResource MenuFlyoutSubItemBackgroundSubMenuOpened}"/></VisualState.Setters>
+                                                    </VisualState>
+                                                </VisualStateGroup>
+                                            </VisualStateManager.VisualStateGroups>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                             <Border Width="40" Height="40" CornerRadius="8" Background="{ThemeResource LayerFillColorDefaultBrush}" VerticalAlignment="Top" Margin="0,0,10,0">
                                                 <Image Stretch="Uniform" Margin="4" Loaded="MenuAuthorIcon_Loaded"/>
                                             </Border>
                                             <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-                                                <TextBlock Text="EricWorkHub" FontWeight="SemiBold" FontSize="12" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="{TemplateBinding Text}" FontWeight="SemiBold" FontSize="12" Foreground="{ThemeResource TextFillColorPrimaryBrush}"/>
                                                 <TextBlock FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Loaded="MenuVersionText_Loaded"/>
-                                                <TextBlock x:Name="AuthorText" Loaded="AuthorText_Loaded" FontSize="10" Margin="0,2,0,0" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
+                                                <TextBlock Loaded="AuthorText_Loaded" FontSize="10" Margin="0,2,0,0" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"/>
                                             </StackPanel>
+                                            <FontIcon x:Name="SubItemChevron" Grid.Column="2" Glyph="&#xE974;" FontSize="12" Margin="12,0,0,0"
+                                                      AutomationProperties.AccessibilityView="Raw" MirroredWhenRightToLeft="True" Foreground="{ThemeResource MenuFlyoutSubItemChevron}"/>
                                         </Grid>
                                     </ControlTemplate>
-                                </MenuFlyoutItem.Template>
-                            </MenuFlyoutItem>
+                                </MenuFlyoutSubItem.Template>
+                                <MenuFlyoutItem Text="Microsoft Store" Click="StorePage_Click"/>
+                                <MenuFlyoutItem Text="{x:Bind local:Text.T('Project')}" Click="ProjectLink_Click"/>
+                                <MenuFlyoutItem Text="{x:Bind local:Text.T('NewIssue')}" Click="NewIssue_Click"/>
+                            </MenuFlyoutSubItem>
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,24,4" Spacing="4" Opacity="0.6">
                 <TextBlock x:Name="VersionText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" FontSize="10" VerticalAlignment="Center"/>
+                <HyperlinkButton x:Name="UpdateVersionLink" Visibility="Collapsed" FontSize="10" Padding="0" MinWidth="0" MinHeight="0"
+                                 Click="UpdateCheck_Click"/>
             </StackPanel>
         </Grid>
-        <InfoBar x:Name="Notification" Grid.Row="1" Margin="20,0,20,8" IsOpen="False" IsClosable="True">
-            <InfoBar.ActionButton><Button Content="{x:Bind local:Text.T('ViewLogs')}" Click="OpenLogsButton_Click"/></InfoBar.ActionButton>
-        </InfoBar>
-        <Grid Grid.Row="2" Padding="16,0,16,16">
+        <Grid Grid.Row="1" Padding="16,0,16,16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="LeftColumn" Width="220" MinWidth="180" MaxWidth="400"/>
                 <ColumnDefinition Width="*" MinWidth="280"/>
             </Grid.ColumnDefinitions>
-            <Grid>
+            <Grid x:Name="ApplicationPanel">
+                <Grid.Resources>
+                    <Style x:Key="ApplicationListStyle" TargetType="ListView">
+                        <Setter Property="SelectionMode" Value="None"/>
+                        <Setter Property="IsItemClickEnabled" Value="True"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><ItemsStackPanel ItemsUpdatingScrollMode="KeepItemsInView"/></ItemsPanelTemplate></Setter.Value></Setter>
+                        <Setter Property="ItemContainerStyle">
+                            <Setter.Value>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    <Setter Property="Margin" Value="0,0,0,4"/>
+                                    <Setter Property="Padding" Value="4"/>
+                                    <Setter Property="CornerRadius" Value="6"/>
+                                </Style>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                    <DataTemplate x:Key="ApplicationItemTemplate" x:DataType="local:ApplicationItemViewModel">
+                        <Grid Height="56" ColumnSpacing="12">
+                            <ToolTipService.ToolTip>
+                                <ToolTip><TextBlock Text="{x:Bind ToolTipText, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="320"/></ToolTip>
+                            </ToolTipService.ToolTip>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid Width="48" Height="48">
+                                <FontIcon Glyph="&#xE71D;" FontSize="28" Opacity="0.2" Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}"/>
+                                <Image Source="{x:Bind Icon, Mode=OneWay}" Stretch="Uniform" Width="44" Height="44"/>
+                            </Grid>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{x:Bind Description, Mode=OneWay}" Visibility="{x:Bind DescriptionVisibility, Mode=OneWay}"
+                                    FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </Grid.Resources>
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                <Border Height="32" Margin="4,0,4,12" Padding="3" CornerRadius="7" BorderThickness="1"
-                    Background="{ThemeResource ControlAltFillColorTertiaryBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
-                    ToolTipService.ToolTip="{x:Bind local:Text.T('AppsSwitchTooltip')}">
-                    <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border x:Name="ApplicationSwitchSelection" CornerRadius="4" BorderThickness="1" IsHitTestVisible="False"
-                        Background="{ThemeResource ControlFillColorDefaultBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"/>
-                    <RadioButton x:Name="MsOfficeTab" GroupName="ApplicationTabs" IsChecked="True" Style="{StaticResource ApplicationSwitchSegmentStyle}"
-                        Click="ApplicationTab_Click" ContextRequested="ApplicationTab_ContextRequested" PreviewKeyDown="ApplicationTab_KeyDown"
-                        AutomationProperties.Name="{x:Bind local:Text.T('AppsTabMsOffice')}"
-                        ToolTipService.ToolTip="{x:Bind local:Text.T('MsOfficeTabTooltip')}">
-                        <TextBlock x:Name="MsOfficeTabLabel" Text="{x:Bind local:Text.T('AppsTabMsOffice')}" FontSize="13" TextAlignment="Center" VerticalAlignment="Center"/>
-                    </RadioButton>
-                    <RadioButton x:Name="ArtCraftTab" Grid.Column="1" GroupName="ApplicationTabs" Style="{StaticResource ApplicationSwitchSegmentStyle}"
-                        Click="ApplicationTab_Click" ContextRequested="ApplicationTab_ContextRequested" PreviewKeyDown="ApplicationTab_KeyDown"
-                        AutomationProperties.Name="{x:Bind local:Text.T('AppsTabArtCraft')}"
-                        ToolTipService.ToolTip="{x:Bind local:Text.T('ArtCraftTabTooltip')}">
-                        <TextBlock x:Name="ArtCraftTabLabel" Text="{x:Bind local:Text.T('AppsTabArtCraft')}" FontSize="13" TextAlignment="Center" VerticalAlignment="Center"/>
-                    </RadioButton>
+                <Border x:Name="ApplicationSwitch" Height="32" Margin="4,0,4,12" Padding="3" CornerRadius="7" BorderThickness="1"
+                    Background="{ThemeResource ControlAltFillColorTertiaryBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
+                    <Grid x:Name="ApplicationSegments">
+                        <Border x:Name="ApplicationSwitchSelection" CornerRadius="4" BorderThickness="1" IsHitTestVisible="False"
+                            Background="{ThemeResource ControlFillColorDefaultBrush}" BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}">
+                            <Border.RenderTransform><TranslateTransform x:Name="ApplicationSwitchOffset"/></Border.RenderTransform>
+                        </Border>
                     </Grid>
                 </Border>
-                <ListView x:Name="OfficeList" Grid.Row="1" ItemsSource="{x:Bind OfficeApps}" SelectionMode="None"
-                    IsItemClickEnabled="True" ItemClick="OfficeList_ItemClick" Background="Transparent">
-                    <ListView.ItemContainerTransitions><TransitionCollection/></ListView.ItemContainerTransitions>
-                    <ListView.ItemsPanel><ItemsPanelTemplate><ItemsStackPanel ItemsUpdatingScrollMode="KeepItemsInView"/></ItemsPanelTemplate></ListView.ItemsPanel>
-                    <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                            <Setter Property="Margin" Value="0,0,0,4"/>
-                            <Setter Property="Padding" Value="4"/>
-                            <Setter Property="CornerRadius" Value="6"/>
-                        </Style>
-                    </ListView.ItemContainerStyle>
-                    <ListView.ItemTemplate>
-                        <DataTemplate x:DataType="local:OfficeAppItem">
-                            <Grid Height="56" ColumnSpacing="12">
-                                <ToolTipService.ToolTip>
-                                    <ToolTip>
-                                        <TextBlock Text="{x:Bind ToolTipText, Mode=OneWay}" TextWrapping="Wrap" MaxWidth="320"/>
-                                    </ToolTip>
-                                </ToolTipService.ToolTip>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="48"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <Grid Width="48" Height="48">
-                                    <FontIcon Glyph="&#xE71D;" FontSize="28" Opacity="0.2" Visibility="{x:Bind PlaceholderVisibility, Mode=OneWay}"/>
-                                    <Image Source="{x:Bind Icon, Mode=OneWay}" Stretch="Uniform" Width="44" Height="44"/>
-                                </Grid>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="{x:Bind DisplayName, Mode=OneWay}" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{x:Bind Description, Mode=OneWay}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                </StackPanel>
-                            </Grid>
-                        </DataTemplate>
-                    </ListView.ItemTemplate>
-                </ListView>
-                <TextBlock x:Name="AppsEmpty" Grid.Row="1" Text="{x:Bind local:Text.T('AppsEmpty')}" TextWrapping="Wrap" Margin="12,24" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed"/>
-                <Grid x:Name="ArtCraftPanel" Grid.Row="1" Visibility="Collapsed" Background="Transparent"/>
+                <Grid x:Name="ApplicationLists" Grid.Row="1"/>
+                <TextBlock x:Name="AppsEmpty" Grid.Row="1" TextWrapping="Wrap" Margin="12,24" Foreground="{ThemeResource TextFillColorSecondaryBrush}" Visibility="Collapsed"/>
             </Grid>
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -155,8 +165,7 @@
                                         <StackPanel Grid.Column="1" Spacing="2">
                                             <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                             <TextBlock Text="{x:Bind DisplayLocation, Mode=OneWay}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-                                            <TextBlock Text="{x:Bind TimestampText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextFillColorTertiaryBrush}"/>
-                                            <TextBlock Text="{x:Bind StatusText, Mode=OneWay}" FontSize="11" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                            <TextBlock Text="{x:Bind DetailsText, Mode=OneWay}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                                         </StackPanel>
                                     </Grid>
                                 </DataTemplate>
@@ -167,5 +176,8 @@
                 </local:ResizableDocumentPanel>
             </Grid>
         </Grid>
+        <local:UpdateHistoryOverlayControl x:Name="UpdateHistory" Grid.Row="1" Canvas.ZIndex="100"/>
+        <local:NotificationCenterControl x:Name="Notifications" Grid.RowSpan="2" HorizontalAlignment="Right"
+            VerticalAlignment="Bottom" Margin="0,0,16,20" Canvas.ZIndex="3000"/>
     </Grid>
 </Window>

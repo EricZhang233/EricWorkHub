@@ -1,79 +1,385 @@
-More: 更多
-VersionDisplay: 'Ver.{0}'
-MessageSeparator: ' '
-OpenLogs: 打开日志文件夹
-ViewLogs: 查看日志
-Project: 项目主页
-Releases: 发布记录
-About: 关于 EricWorkHub，由 EricZhang 开发
-Author: Developed by EricZhang
-Apps: 应用
-AppsTabMsOffice: MsOffice
-AppsTabArtCraft: ArtCraft
-AppsSwitchTooltip: 点击 MsOffice／ArtCraft 分段切换应用页，不保存选中状态。
-MsOfficeTabTooltip: "MsOffice\n单击切换应用页；已选中时再次单击或右键打开 Office 安装与维护菜单。"
-ArtCraftTabTooltip: "ArtCraft\n创作应用页，暂留空白。"
-Recent: 最近文档
-AppsEmpty: 未检测到可用应用，安装后将自动更新。
-AppDescription_Notepad: 纯文本编辑工具
-AppDescription_Paint: 绘图与图片编辑工具
-AppDescription_WordPad: 富文本编辑工具
-AppDescription_Word: 文字处理工具
-AppDescription_Excel: 表格与数据分析工具
-AppDescription_PowerPoint: 演示文稿工具
-AppDescription_Outlook: 邮件与日程工具
-AppDescription_OneNote: 笔记整理工具
-AppDescription_Access: 数据库管理工具
-AppDescription_Publisher: 桌面排版工具
-AppDescription_Teams: 团队沟通与协作工具
-AppDescription_OneDrive: 文件同步与云存储工具
-AppDescription_Copilot: AI 办公助手
-AppDescription_Clipchamp: 视频剪辑工具
-AppDescription_Project: 项目规划与进度管理工具
-AppDescription_Visio: 流程图与图表绘制工具
-AppDescription_Skype: 企业即时通信与会议工具
-OfficeManagerRepair: 修改／修复当前 Office
-OfficeManagerInstall: 获取并运行最新安装器
-OfficeManagerBusy: 正在处理 Office 安装与维护…
-OfficeManagerRunning: Office 安装或维护程序已在运行，请在任务栏切换；不会重复下载安装器。
-OfficeManagerFailed: 无法打开 Office 安装与维护入口。请检查网络或稍后重试，详情见日志。
-RevealDocument: 打开所在位置
-OpenWebLocation: 打开网页目录
-CopyPath: 复制路径
-CopyLink: 复制链接
-CopyFailed: 无法复制路径或链接，请稍后重试。
-AppDescriptionTooltip: "{0}\n{1}"
-OpenWebFailed: 无法打开网页，详情见日志。
-RefreshFailed: 无法更新列表，已保留原有内容。可稍后重试，详情见日志。
-OpenFailed: 打开失败，请检查应用、文件位置或网络连接。详情见日志。
-OpenLogsFailed: 无法打开日志文件夹。
-UnsupportedDocument: 不支持的文档地址。
-MissingDocument: 文件已移动或删除，请刷新列表。
-MissingApp: 应用不可用，请重新检测已安装应用。
-PackageEntryFailed: 部分商店应用无法识别，可稍后重新检测。
-PackageDetectionFailed: 商店应用检测暂不可用，传统应用检测仍可使用。
-EdgeFailed: 'Edge {0} 历史暂不可读，稍后会重试。'
-TimeUnknown: 访问时间未知
-TimeModified: '修改于 '
-TimeRecorded: '记录更新于 '
-TimeAccessed: '访问于 '
-TimeFormat: yyyy-MM-dd HH:mm
-ListSeparator: '、'
-StatusSeparator: ' · '
-NetworkDocument: 网络或暂不可访问的位置
-Notebook: OneNote 笔记
-CloudDocument: 云文档
-LocalDocument: 本地文档
-SourceFailed: '{0}读取失败，其他来源仍可使用。'
-SourceOffice: Office 最近记录
-SourceCache: Office 最近文件缓存
-SourceWindows: Windows 最近项目
-SourceJumpList: 应用跳转列表
-SourceEdge: Edge PDF 历史
-OfficeFailed: 部分 Office 最近记录无法读取。
-CacheFailed: 部分 Office 缓存无法读取。
-Cache: Office 缓存
-Notebooks: OneNote 已打开笔记本
-AppRecent: '{0} 最近记录'
-AppJumpList: '{0} 跳转列表'
-AppRecentFailed: '{0} 的系统最近记录暂不可读。'
+Zh-CN:
+  More: 更多
+  GitHubToken: GitHub 令牌
+  GitHubTokenConfigured: 已配置
+  GitHubTokenNotConfigured: 未配置
+  GitHubTokenPlaceholder: 输入个人访问令牌
+  GitHubTokenHelp: 可选。用于检查更新和查询发布历史。令牌由 Windows 按当前用户加密，只发往 GitHub API。
+  GitHubTokenInvalid: 令牌格式无效，请检查复制的内容。
+  EditToken: 编辑
+  SaveToken: 保存
+  CancelToken: 取消
+  ClearToken: 清除
+  CreateToken: 获取细粒度个人访问令牌
+  Announcements: 公告
+  AnnouncementsUnread: 公告，有未读内容
+  AnnouncementsLoading: 正在读取公告…
+  AnnouncementsEmpty: 暂无公告。
+  AnnouncementsCached: 暂时无法联网，当前显示已缓存的公告。
+  AnnouncementsUnavailable: 暂时无法读取公告，请稍后重试。
+  AnnouncementReadFailed: 无法保存公告已读状态。
+  UpdateRequired: 需要更新
+  UpdateRequiredMessage: 'EricWorkHub {0} 已低于最低支持版本。请安装 {1} 后继续使用。'
+  UpdateExit: 退出应用
+  Settings: 设置
+  SettingsDocumentOpening: 打开文档
+  DocumentOpeningPlatform: 当前标签页优先
+  DocumentOpeningWindows: Windows 默认应用
+  SettingsSaveFailed: 无法保存设置，详情见日志。
+  SettingsCacheFolder: 缓存文件夹
+  OpenCache: 打开缓存文件夹
+  OpenCacheFailed: 无法打开缓存文件夹。
+  VersionDisplay: 'Ver.{0}'
+  MessageSeparator: ' '
+  NotificationExpand: 展开或收起通知
+  NotificationDismiss: 关闭通知
+  Project: Github HomePage
+  NewIssue: 问题反馈
+  OpenStorePageFailed: 无法打开 Microsoft Store 商品页。
+  Releases: 发布记录
+  UpdateCheck: 检查更新
+  UpdateHistory: 更新历史
+  UpdateHistoryClose: 关闭更新历史
+  UpdateChecking: 正在检查 EricWorkHub 更新…
+  UpdateHistoryEmpty: 暂无更新历史。
+  UpdateHistoryFailed: 无法读取更新历史，请稍后重试。
+  UpdateNotesEmpty: 此版本暂无更新说明。
+  UpdateCurrent: '{0} · 当前版本'
+  UpdatePreview: '{0} · 预发布'
+  UpdateUpToDate: 暂无正式更新。
+  UpdatePackageUnavailable: 新版本的安装包尚不可用，请稍后再试。
+  UpdateAvailable: 'EricWorkHub {0} 已发布'
+  UpdateAvailableHint: 'EricWorkHub {0} 已发布，可在「更多」中检查并安装更新。'
+  UpdateConfirm: '当前版本为 {0}。新版 {1} 下载并校验后，EricWorkHub 会关闭、安装更新，然后重新打开。'
+  UpdateInstall: 安装更新
+  UpdateReinstall: 强制重装
+  UpdateReinstallConfirm: '重新下载并校验 {0} 的安装包，再退出并覆盖重装当前版本。重装完成后会自动打开 EricWorkHub。'
+  UpdateReinstallCompleted: '已重新安装 EricWorkHub {0}。'
+  UpdateReinstallFailed: '重新安装失败（代码 {0}）。详情见缓存中的 update 安装日志。'
+  UpdateClose: 关闭
+  UpdateLater: 稍后
+  UpdateDownloading: 正在下载 EricWorkHub 安装包…
+  UpdatePreparing: 正在校验并准备安装更新…
+  UpdateInstallRequired: 请先从发布页面下载安装版，再使用应用内更新。
+  UpdateVerificationFailed: 安装包校验失败，请重新检查更新。
+  UpdateFailed: 无法检查或准备更新，请稍后重试。详情见日志。
+  UpdateInstallFailed: '安装更新失败（代码 {0}）。详情见缓存中的 update 安装日志。'
+  UpdateCompleted: '已更新到 EricWorkHub {0}。'
+  Installer_Title: "安装 EricWorkHub"
+  Installer_WindowTitle: "EricWorkHub 安装器"
+  Installer_UninstallWindowTitle: "EricWorkHub 卸载器"
+  Installer_WelcomeBody: "请继续查看安装位置和快捷方式选项。"
+  Installer_RegisteredBody: "已找到当前用户的安装。安装前可查看版本和安装路径。"
+  Installer_UpgradeTitle: "升级 EricWorkHub"
+  Installer_Upgrade: "升级"
+  Installer_BeginUpgrade: "开始升级"
+  Installer_Upgrading: "正在升级，请稍候……"
+  Installer_Upgraded: "升级完成。"
+  Installer_InstalledVersion: "已安装版本"
+  Installer_UnknownVersion: "未知版本"
+  Installer_Publisher: "发布者"
+  Installer_Installing: "正在安装，请稍候……"
+  Installer_Uninstalling: "正在卸载，请稍候……"
+  Installer_Cancelled: "操作已取消。"
+  Installer_Choose: "选择路径与选项"
+  Installer_Overview: "确认操作"
+  Installer_Ready: "准备就绪。"
+  Installer_Complete: "操作完成"
+  Installer_FailedTitle: "操作未完成"
+  Installer_BeginInstall: "开始安装"
+  Installer_Version: "版本"
+  Installer_Back: "上一步"
+  Installer_Next: "下一步"
+  Installer_Close: "关闭"
+  Installer_OpenDirectory: "打开路径"
+  Installer_OpenApplication: "打开应用"
+  Installer_CancelConfirm: "确定取消并退出吗？本次操作的临时文件将被清理。"
+  Installer_Cancelling: "正在取消并清理，请稍候……"
+  Installer_UninstallTitle: "卸载 EricWorkHub"
+  Installer_Description: "将为当前用户安装，并创建开始菜单快捷方式。"
+  Installer_UninstallDescription: "继续查看即将移除的 EricWorkHub 安装。"
+  Installer_SettingsLocation: "应用设置位置"
+  Installer_KeepSettings: "保留应用设置"
+  Installer_Uninstalled: "EricWorkHub 和应用设置已移除。"
+  Installer_TargetDirectory: "选择安装目录"
+  Installer_Browse: "浏览…"
+  Installer_Directory: "安装目录"
+  Installer_Desktop: "创建桌面快捷方式"
+  Installer_WillCreateDesktop: "将创建桌面快捷方式。"
+  Installer_StartMenu: "创建开始菜单快捷方式"
+  Installer_Install: "安装"
+  Installer_Uninstall: "卸载"
+  Installer_Cancel: "取消"
+  Installer_Installed: "安装完成。"
+  Installer_UninstalledRetained: "EricWorkHub 已卸载，应用设置已保留。"
+  Installer_Failed: "操作未完成，详细信息已写入临时目录中的安装日志。"
+  Installer_InvalidDirectory: "请选择有效的应用专用安装目录。"
+  Installer_DirectoryNotWritable: "无法写入安装目录，请检查当前用户的目录权限。"
+  Installer_DirectoryOccupied: "安装目录包含同名文件，请先移走冲突文件。"
+  Installer_InvalidArguments: "安装器参数无效，请使用 --help 查看帮助。"
+  Installer_CloseApplication: "请先完全退出 EricWorkHub，再重试。"
+  Installer_Downgrade: "已安装较新版本的 EricWorkHub。"
+  Installer_OperatingSystem: "EricWorkHub 需要 Windows 11 24H2（Build 26100）或更新的 x64 系统。"
+  Installer_Legacy: "请先在 Windows 的「已安装的应用」中卸载旧版 EricWorkHub，然后再运行此安装程序。"
+  Installer_Reinstall: "重新安装"
+  Installer_Reinstalling: "正在重新安装，请稍候……"
+  Installer_Reinstalled: "重新安装完成。"
+  Installer_ReinstallTitle: "重新安装 EricWorkHub"
+  Installer_Help: "双击打开 EricWorkHub 安装向导。应用内升级由 EricWorkHub 自动交接。"
+  Installer_UninstallHelp: "在 Windows 的「已安装的应用」中选择卸载，然后在向导中确认。"
+  About: 关于 EricWorkHub，由 EricZhang 开发
+  Author: 由 EricZhang 开发
+  PrivacyMenu: 隐私/权限
+  PrivacyTitle: 隐私政策与权限说明
+  PrivacyPolicyLink: 查看在线隐私政策
+  StorePrivacyContent: |
+    EricWorkHub 在本机汇总 Office、Windows 和 ArtCraft 的最近记录，并以只读方式读取 Edge 中与 PDF 相关的历史。应用不包含遥测或广告追踪，不会主动上传文档内容、文件路径或浏览记录。打开文档或网址时，由所选应用或系统访问目标。
+
+    窗口布局、偏好、公告已读状态、缓存和日志保存在当前用户的 EricWorkHub 应用数据中。日志可能含排查问题所需的本地路径。可在设置中打开缓存文件夹，并在退出软件后删除其中的文件。
+
+    应用从 GitHub 获取公告、发布历史和 ArtCraft 官方简介。可选 GitHub 令牌使用 Windows 当前用户加密保存，只会用于 GitHub 的发布查询，可在设置中清除。
+
+    【公告与更新】
+    项目可通过联网服务发布公告，点击标题栏的铃铛即可查看。应用的安装和更新由 Microsoft Store 管理。应用内的「检查更新」会打开 EricWorkHub 的商店商品页。
+  PrivacyContent: |
+    【隐私声明】
+    EricWorkHub 不包含遥测或广告追踪。最近文档记录在本机处理，应用不会主动上传文件内容、文件路径或浏览记录。打开云文档、网页或网络文件时，由所选应用或系统访问目标。
+
+    【权限与用途说明】
+    1. 本地读取与存储
+       • 读取系统注册表、应用注册和本机最近项目，用于识别已安装软件并汇总文档访问记录。
+       • 以只读方式查询受支持浏览器中与 PDF 相关的历史记录。文档图标和本地文件预览由系统提供。
+       • 窗口位置和偏好保存在当前用户的注册表中。缓存、公告已读状态和诊断日志保存在本机临时目录，日志可能包含排查问题所需的本地路径。
+    2. 启动与安装
+       • 按操作启动应用、打开文档或启动管理器。某些修改或修复操作可能需要系统管理员确认。
+       • EricWorkHub 按当前用户安装。确认更新或重装后，更新助手从临时目录运行，等应用退出后交由系统安装服务处理，再重新打开应用。
+    3. 联网与令牌
+       • 从 GitHub 查询版本和发布历史，按需下载安装包。可选的访问令牌按当前用户加密保存，仅用于发布查询。
+       • 应用简介从对应的官方目录获取。使用应用管理器时，按需从软件提供方的官方来源下载所需安装包。
+
+    【公告与最低支持版本】
+    项目可通过联网服务发布公告，并为关键修复设定最低支持版本。独立安装版仅在当前版本低于最低支持版本且有符合要求的正式安装包时要求更新。独立安装版的更新助手会校验下载的安装包。
+  Apps: 应用
+  PlatformManagerTooltip: 再次单击或右击以打开管理器
+  Recent: 最近文档
+  PlatformDetectionFailed: '{0} 应用检测暂不可用，稍后会重试。'
+  PlatformManagerFailed: '无法打开 {0} 的管理器，详情见日志。'
+  ManagerPercent: '{0} · {1:F0}%'
+  RevealDocument: 打开所在位置
+  OpenWebLocation: 打开网页目录
+  CopyPath: 复制路径
+  CopyLink: 复制链接
+  CopyFailed: 无法复制路径或链接，请稍后重试。
+  AppDescriptionTooltip: "{0}\n{1}"
+  OpenWebFailed: 无法打开网页，详情见日志。
+  RefreshFailed: 无法更新列表，已保留原有内容。可稍后重试，详情见日志。
+  OpenFailed: 打开失败，请检查应用、文件位置或网络连接。详情见日志。
+  UnsupportedDocument: 不支持的文档地址。
+  MissingDocument: 文件已移动或删除，请刷新列表。
+  MissingApp: 应用不可用，请重新检测已安装应用。
+  TimeUnknown: 访问时间未知
+  TimeModified: '修改于 '
+  TimeRecorded: '记录更新于 '
+  TimeAccessed: '访问于 '
+  TimeFormat: yyyy-MM-dd HH:mm
+  ListSeparator: '、'
+  StatusSeparator: ' · '
+  NetworkDocument: 网络或暂不可访问的位置
+  CloudDocument: 云文档
+  LocalDocument: 本地文档
+  SourceFailed: '{0}读取失败，其他来源仍可使用。'
+  SourceWindows: Windows 最近项目
+  AppRecent: '{0} 最近记录'
+
+EN:
+  More: More
+  GitHubToken: GitHub token
+  GitHubTokenConfigured: Configured
+  GitHubTokenNotConfigured: Not configured
+  GitHubTokenPlaceholder: Enter a personal access token
+  GitHubTokenHelp: Optional. Used for update checks and release history. Windows encrypts the token for this user, and the token is sent only to the GitHub API.
+  GitHubTokenInvalid: Invalid token format. Check the copied value.
+  EditToken: Edit
+  SaveToken: Save
+  CancelToken: Cancel
+  ClearToken: Clear
+  CreateToken: Get a fine-grained personal access token
+  Announcements: Announcements
+  AnnouncementsUnread: Announcements, unread items available
+  AnnouncementsLoading: Loading announcements…
+  AnnouncementsEmpty: No announcements yet.
+  AnnouncementsCached: Offline. Showing cached announcements.
+  AnnouncementsUnavailable: Announcements are temporarily unavailable. Try again later.
+  AnnouncementReadFailed: Could not save announcement read status.
+  UpdateRequired: Update required
+  UpdateRequiredMessage: 'EricWorkHub {0} is below the minimum supported version. Install {1} to continue.'
+  UpdateExit: Exit application
+  Settings: Settings
+  SettingsDocumentOpening: Open documents
+  DocumentOpeningPlatform: Selected tab first
+  DocumentOpeningWindows: Windows default
+  SettingsSaveFailed: Could not save settings. See the log for details.
+  SettingsCacheFolder: Cache folder
+  OpenCache: Open cache folder
+  OpenCacheFailed: Could not open the cache folder.
+  VersionDisplay: 'Ver.{0}'
+  MessageSeparator: ' '
+  NotificationExpand: Expand or collapse notification
+  NotificationDismiss: Dismiss notification
+  Project: Github HomePage
+  NewIssue: Report an issue
+  OpenStorePageFailed: Could not open the product page in Microsoft Store.
+  Releases: Releases
+  UpdateCheck: Check for updates
+  UpdateHistory: Update history
+  UpdateHistoryClose: Close update history
+  UpdateChecking: Checking for EricWorkHub updates…
+  UpdateHistoryEmpty: No update history is available yet.
+  UpdateHistoryFailed: Could not load update history. Try again later.
+  UpdateNotesEmpty: No release notes are available for this version.
+  UpdateCurrent: '{0} · Current version'
+  UpdatePreview: '{0} · Preview'
+  UpdateUpToDate: No stable update is available.
+  UpdatePackageUnavailable: The installer for the new version is unavailable. Try again later.
+  UpdateAvailable: 'EricWorkHub {0} is available'
+  UpdateAvailableHint: 'EricWorkHub {0} is available. Check for updates in the More menu to install it.'
+  UpdateConfirm: 'You are on version {0}. After version {1} downloads and is verified, EricWorkHub will close, install the update and reopen.'
+  UpdateInstall: Install update
+  UpdateReinstall: Force reinstall
+  UpdateReinstallConfirm: 'Downloads and verifies the installer for {0}, closes EricWorkHub, reinstalls the current version and reopens it.'
+  UpdateReinstallCompleted: 'EricWorkHub {0} was reinstalled.'
+  UpdateReinstallFailed: 'Reinstallation failed (code {0}). See the update log in the cache folder.'
+  UpdateClose: Close
+  UpdateLater: Later
+  UpdateDownloading: Downloading the EricWorkHub installer…
+  UpdatePreparing: Verifying and preparing the update…
+  UpdateInstallRequired: Install EricWorkHub from the releases page to use in-app updates.
+  UpdateVerificationFailed: Installer verification failed. Check for updates again.
+  UpdateFailed: Could not check for or prepare the update. Try again later. See the log for details.
+  UpdateInstallFailed: 'The update could not be installed (code {0}). See the update log in the cache folder.'
+  UpdateCompleted: 'Updated to EricWorkHub {0}.'
+  Installer_Title: "Install EricWorkHub"
+  Installer_WindowTitle: "EricWorkHub Setup"
+  Installer_UninstallWindowTitle: "EricWorkHub Uninstaller"
+  Installer_WelcomeBody: "Continue to review the installation folder and shortcut options."
+  Installer_RegisteredBody: "An installation was found for the current user. Review the version and folder before proceeding."
+  Installer_UpgradeTitle: "Upgrade EricWorkHub"
+  Installer_Upgrade: "Upgrade"
+  Installer_BeginUpgrade: "Upgrade"
+  Installer_Upgrading: "Upgrading, please wait…"
+  Installer_Upgraded: "Upgrade completed."
+  Installer_InstalledVersion: "Installed version"
+  Installer_UnknownVersion: "Unknown version"
+  Installer_Publisher: "Publisher"
+  Installer_Installing: "Installing, please wait…"
+  Installer_Uninstalling: "Uninstalling, please wait…"
+  Installer_Cancelled: "Operation cancelled."
+  Installer_Choose: "Choose directory and options"
+  Installer_Overview: "Review your choices"
+  Installer_Ready: "Ready."
+  Installer_Complete: "Operation completed"
+  Installer_FailedTitle: "Operation not completed"
+  Installer_BeginInstall: "Install"
+  Installer_Version: "Version"
+  Installer_Back: "Back"
+  Installer_Next: "Next"
+  Installer_Close: "Close"
+  Installer_OpenDirectory: "Open directory"
+  Installer_OpenApplication: "Open application"
+  Installer_CancelConfirm: "Cancel and exit? Temporary files from this operation will be cleaned up."
+  Installer_Cancelling: "Cancelling and cleaning up, please wait…"
+  Installer_UninstallTitle: "Uninstall EricWorkHub"
+  Installer_Description: "Setup installs for the current user and creates a Start menu shortcut."
+  Installer_UninstallDescription: "Continue to review the EricWorkHub installation to remove."
+  Installer_SettingsLocation: "Application settings location"
+  Installer_KeepSettings: "Keep application settings"
+  Installer_Uninstalled: "EricWorkHub and its application settings were removed."
+  Installer_TargetDirectory: "Choose the installation folder"
+  Installer_Browse: "Browse…"
+  Installer_Directory: "Installation directory"
+  Installer_Desktop: "Create a desktop shortcut"
+  Installer_WillCreateDesktop: "A desktop shortcut will be created."
+  Installer_StartMenu: "Create a Start menu shortcut"
+  Installer_Install: "Install"
+  Installer_Uninstall: "Uninstall"
+  Installer_Cancel: "Cancel"
+  Installer_Installed: "Installation completed."
+  Installer_UninstalledRetained: "EricWorkHub was uninstalled. Settings were kept."
+  Installer_Failed: "The operation could not be completed. Details were written to the setup log in the temporary directory."
+  Installer_InvalidDirectory: "Choose a valid directory dedicated to this application."
+  Installer_DirectoryNotWritable: "Cannot write to the installation folder. Check the current user's folder permissions."
+  Installer_DirectoryOccupied: "The installation folder contains files with matching names. Move those files before continuing."
+  Installer_InvalidArguments: "Invalid installer arguments. Use --help for usage."
+  Installer_CloseApplication: "Exit EricWorkHub completely, then try again."
+  Installer_Downgrade: "A newer version of EricWorkHub is already installed."
+  Installer_OperatingSystem: "EricWorkHub requires x64 Windows 11 24H2 (build 26100) or later."
+  Installer_Legacy: "Uninstall the previous EricWorkHub package from Installed apps, then run this setup again."
+  Installer_Reinstall: "Reinstall"
+  Installer_Reinstalling: "Reinstalling, please wait…"
+  Installer_Reinstalled: "Reinstallation completed."
+  Installer_ReinstallTitle: "Reinstall EricWorkHub"
+  Installer_Help: "Open the installer to start EricWorkHub Setup. In-app updates hand off to Setup automatically."
+  Installer_UninstallHelp: "Select Uninstall in Windows Installed apps, then confirm in the wizard."
+  About: About EricWorkHub, developed by EricZhang
+  Author: Developed by EricZhang
+  PrivacyMenu: Privacy & Permissions
+  PrivacyTitle: Privacy Policy & Permissions
+  PrivacyPolicyLink: View the online privacy policy
+  StorePrivacyContent: |
+    EricWorkHub gathers recent items from Office, Windows, and ArtCraft locally and reads PDF-related Edge history in read-only mode. It includes no telemetry or ad tracking and does not upload document contents, file paths, or browsing history. When you open a document or URL, your selected app or Windows accesses the destination.
+
+    Window placement, preferences, announcement read status, cache files, and logs are stored in EricWorkHub's app data for the current user. Logs may include local paths needed for troubleshooting. You can open the cache folder in Settings and remove its files after closing EricWorkHub.
+
+    The app uses GitHub to fetch announcements, release history, and official ArtCraft descriptions. An optional GitHub token is encrypted for the current Windows user and is sent only to GitHub for release queries. You can clear it in Settings.
+
+    【Announcements and updates】
+    The project can publish announcements online. Select the bell in the title bar to view them. Microsoft Store manages installation and updates. Selecting Check for updates opens the EricWorkHub product page in Microsoft Store.
+  PrivacyContent: |
+    【Privacy statement】
+    EricWorkHub includes no telemetry or ad tracking. It processes recent document records locally and does not upload file contents, file paths, or browsing history. When you open a cloud document, web page, or network file, your chosen application or operating system accesses the destination.
+
+    【Permissions and usage】
+    1. Local access and storage
+       • Reads the system registry, app registrations, and local recent items to find installed software and gather document access records.
+       • Queries PDF-related history from supported browsers in read-only mode. The operating system provides document icons and previews of local files.
+       • Window placement and preferences are stored in the current user's registry. Cache files, announcement read status, and diagnostic logs are stored in the local temporary folder. Logs may include local paths needed for troubleshooting.
+    2. Launching and installation
+       • Opens applications, documents, or managers at your request. Some modification or repair operations may require administrator approval.
+       • EricWorkHub installs for the current user. When you confirm an update or reinstall, the update helper runs from the temporary folder, waits for the app to exit, hands installation to the system installer, and reopens the app.
+    3. Network access and token
+       • Uses GitHub to fetch version information and release history and to download installers when needed. An optional access token is encrypted for the current user and used only for release queries.
+       • Retrieves application descriptions from the official catalogs. Application managers download installers from the software provider's official sources when needed.
+
+    【Announcements and minimum supported version】
+    The project can publish announcements online and set a minimum supported version for critical fixes. The standalone edition requires an update only when the installed version is below that minimum and a compatible stable installer is available. The standalone updater verifies the downloaded installer.
+  Apps: Apps
+  PlatformManagerTooltip: Click again or right-click to open the manager
+  Recent: Recent documents
+  PlatformDetectionFailed: 'Could not detect {0} apps. We will try again shortly.'
+  PlatformManagerFailed: 'Could not open the {0} manager. See the log for details.'
+  ManagerPercent: '{0} · {1:F0}%'
+  RevealDocument: Open containing folder
+  OpenWebLocation: Open web folder
+  CopyPath: Copy path
+  CopyLink: Copy link
+  CopyFailed: Could not copy the path or link. Try again shortly.
+  AppDescriptionTooltip: "{0}\n{1}"
+  OpenWebFailed: Could not open the web page. See the log for details.
+  RefreshFailed: Could not refresh the list. The previous results are still available. Try again shortly.
+  OpenFailed: Could not open the item. Check the app, file location, or network connection. See the log for details.
+  UnsupportedDocument: This document location is unsupported.
+  MissingDocument: The file was moved or deleted. Refresh the list and try again.
+  MissingApp: The app is unavailable. Refresh the app list and try again.
+  TimeUnknown: Access time unknown
+  TimeModified: 'Modified '
+  TimeRecorded: 'Recorded '
+  TimeAccessed: 'Accessed '
+  TimeFormat: yyyy-MM-dd HH:mm
+  ListSeparator: ', '
+  StatusSeparator: ' · '
+  NetworkDocument: Network or temporarily unavailable location
+  CloudDocument: Cloud document
+  LocalDocument: Local document
+  SourceFailed: 'Could not read {0}. Other sources are still available.'
+  SourceWindows: Windows recent items
+  AppRecent: '{0} recent items'

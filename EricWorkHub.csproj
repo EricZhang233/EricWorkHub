@@ -3,8 +3,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.26100</TargetFramework>
-    <TargetPlatformMinVersion>10.0.19044.0</TargetPlatformMinVersion>
-    <SupportedOSPlatformVersion>10.0.19044.0</SupportedOSPlatformVersion>
+    <TargetPlatformMinVersion>10.0.26100.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>$(TargetPlatformMinVersion)</SupportedOSPlatformVersion>
     <UseWinUI>true</UseWinUI>
     <RootNamespace>EricWorkHub</RootNamespace>
     <AssemblyName>EricWorkHub</AssemblyName>
@@ -24,8 +24,16 @@
     <GenerateLibraryLayout>true</GenerateLibraryLayout>
     <AppxGeneratePriEnabled>false</AppxGeneratePriEnabled>
     <ApplicationIcon>ico.ico</ApplicationIcon>
-    <ApplicationManifest>$(MSBuildProjectDirectory)\obj\$(Configuration)\Hub.app.manifest</ApplicationManifest>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Test\**;Core\**;artifacts\**</DefaultItemExcludes>
+    <ApplicationManifest>$(BaseIntermediateOutputPath)$(Configuration)\Hub.app.manifest</ApplicationManifest>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Test\**;Core\**;Components\**;artifacts\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(HubStoreBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);ERICWORKHUB_STORE</DefineConstants>
+    <SelfContained>true</SelfContained>
+    <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
+    <WindowsAppSdkDeploymentManagerInitialize>false</WindowsAppSdkDeploymentManagerInitialize>
+    <WindowsAppSdkUndockedRegFreeWinRTInitialize>false</WindowsAppSdkUndockedRegFreeWinRTInitialize>
   </PropertyGroup>
 
   <Target Name="SyncManifestVersion" BeforeTargets="PrepareForBuild">
@@ -36,11 +44,12 @@
 
   <ItemGroup>
     <Compile Include="Core/**/*.cs" Exclude="Core/bin/**;Core/obj/**"/>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.8"/>
+    <Compile Include="Components/AppPlatform/**/*.cs" Exclude="Components/AppPlatform/**/bin/**;Components/AppPlatform/**/obj/**"/>
     <PackageReference Include="YamlDotNet" Version="18.1.0"/>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.251222000" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="1.8.260101001" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="1.8.260101001" GeneratePathProperty="true" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.14" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.14" />
   </ItemGroup>
 
   <ItemGroup>
@@ -78,4 +87,11 @@
     <Error Condition="'@(_AssemblyXbf)' == ''" Text="No compiled XAML resources were produced."/>
   </Target>
   <Import Project="Test/Test.targets"/>
+  <Target Name="CleanHubIntermediate" AfterTargets="Clean" Condition="'$(_CleaningWithoutRebuilding)' != 'false'">
+    <ItemGroup>
+      <_HubCleanProject Include="$(MSBuildProjectFullPath);$(MSBuildProjectDirectory)\Test\Regression.csproj;$(MSBuildProjectDirectory)\Components\Installer\EricWorkHub.Update.csproj" />
+      <_HubClean Include="@(_HubCleanProject->'%(RootDir)%(Directory)bin');@(_HubCleanProject->'%(RootDir)%(Directory)obj');$(MSBuildProjectDirectory)\payload" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_HubClean)" />
+  </Target>
 </Project>

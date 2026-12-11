@@ -21,8 +21,7 @@ public sealed class RecentItemViewModel : IconViewModel
     internal RecentItemViewModel(RecentItem item) { Model = item; Preview.Update(DocumentPreview.Key(item)); }
     public string Title => Model.Title;
     public string DisplayLocation => Model.DisplayLocation;
-    public string TimestampText => Model.TimestampText;
-    public string StatusText => Model.StatusText;
+    public string DetailsText => Model.DetailsText;
     internal void Update(RecentItem model)
     {
         if (Model == model) return;
@@ -31,20 +30,20 @@ public sealed class RecentItemViewModel : IconViewModel
         Preview.Update(DocumentPreview.Key(model));
         if (previous.Title != model.Title) Changed(nameof(Title));
         if (previous.DisplayLocation != model.DisplayLocation) Changed(nameof(DisplayLocation));
-        if (previous.TimestampText != model.TimestampText) Changed(nameof(TimestampText));
-        if (previous.StatusText != model.StatusText) Changed(nameof(StatusText));
+        if (previous.DetailsText != model.DetailsText) Changed(nameof(DetailsText));
     }
 }
 
-public sealed class OfficeAppItem : IconViewModel
+public sealed class ApplicationItemViewModel : IconViewModel
 {
     internal int IconRequest { get; set; }
     internal DetectedApp Model { get; private set; }
-    internal OfficeAppItem(DetectedApp app) => Model = app;
-    public string DisplayName => Model.Definition.Name;
+    internal ApplicationItemViewModel(DetectedApp app) => Model = app;
+    public string DisplayName => Model.Name;
     public bool IsInstalled => Model.IsInstalled;
-    public string Description => Model.Definition.Description;
-    public string ToolTipText => Model.Definition.ToolTipText;
+    public string Description => Model.Description;
+    public Visibility DescriptionVisibility => string.IsNullOrWhiteSpace(Description) ? Visibility.Collapsed : Visibility.Visible;
+    public string ToolTipText => Model.ToolTipText;
     internal void Update(DetectedApp model)
     {
         bool installed = IsInstalled;
@@ -53,7 +52,11 @@ public sealed class OfficeAppItem : IconViewModel
         string tooltip = ToolTipText;
         Model = model;
         if (name != DisplayName) Changed(nameof(DisplayName));
-        if (description != Description) Changed(nameof(Description));
+        if (description != Description)
+        {
+            Changed(nameof(Description));
+            Changed(nameof(DescriptionVisibility));
+        }
         if (tooltip != ToolTipText) Changed(nameof(ToolTipText));
         if (installed != IsInstalled) Changed(nameof(IsInstalled));
     }

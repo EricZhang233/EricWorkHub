@@ -28,13 +28,14 @@ namespace EricWorkHub
         {
             using var operation = LogService.StartOperation("Startup", "OnLaunched");
             ConfigService.Initialize();
-            var dispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-            Program.Instance.StartServer(() => dispatcher.TryEnqueue(() =>
-            {
-                if (_window is MainWindow main) WindowActivator.Activate(main);
-            }));
+            LogService.Write("App", $"Interface language selected language={Text.CurrentLanguage}");
             _window = new MainWindow();
             _window.Activate();
+        }
+
+        internal void ActivateExistingWindow()
+        {
+            if (_window is MainWindow main) WindowActivator.Activate(main);
         }
     }
 }

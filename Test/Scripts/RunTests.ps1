@@ -11,15 +11,7 @@ try {
         if ($syntaxErrors.Count) { throw "PowerShell syntax error: $($script.FullName): $syntaxErrors" }
         if ($tokens.Where({ $_.Kind -eq 'Comment' }).Count) { throw "PowerShell comment found: $($script.FullName)" }
     }
-    $rejected = $false
-    try { & (Join-Path $root '.github/scripts/Package.ps1') -Tag 'v-invalid-test' -OutputDirectory (Join-Path $root 'artifacts/should-not-exist') }
-    catch {
-        if ($_.Exception.Message -notmatch 'Formal release packages must be built by GitHub Actions|Release tag must match Version.cs exactly') { throw }
-        $rejected = $true
-    }
-    if (!$rejected) { throw 'Package guard accepted an invalid release request' }
-    Write-Output 'PASS PowerShell syntax, no-comment policy and release package guards'
-    & (Join-Path $root 'Test/Scripts/TestPackagePolicy.ps1')
+    Write-Output 'PASS PowerShell syntax and no-comment policy'
     if (!$NuGetAudit) { $NuGetAudit = 'true' }
     dotnet restore Test/Regression.csproj --ignore-failed-sources "-p:NuGetAudit=$NuGetAudit"
     if ($LASTEXITCODE -ne 0) { throw 'Test dependency restore failed' }

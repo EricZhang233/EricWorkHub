@@ -1,4 +1,3 @@
-using Microsoft.Win32;
 using System.Globalization;
 
 namespace EricWorkHub;
@@ -6,15 +5,19 @@ namespace EricWorkHub;
 internal enum DocumentTimeKind { Accessed, Recorded, Modified, Unknown }
 
 internal sealed record RecentItem(string Title, string Location, DateTimeOffset Timestamp, string App,
-    string Source, bool IsCloud, DocumentTimeKind TimeKind = DocumentTimeKind.Accessed, bool IsNetwork = false, string RelatedApps = "", string Revision = "")
+    string Source, bool IsCloud, DocumentTimeKind TimeKind = DocumentTimeKind.Accessed, bool IsNetwork = false, string RelatedApps = "", string Revision = "",
+    bool AllowDirectory = false, int? SourceOrder = null)
 {
     public string Identity => DocumentLocation.Identity(Location);
     public string DisplayLocation => DocumentLocation.Display(Location);
-    public string TimestampText => TimeKind == DocumentTimeKind.Unknown ? Text.T("TimeUnknown")
+    private string TimestampText => TimeKind == DocumentTimeKind.Unknown ? Text.T("TimeUnknown")
         : Text.T(TimeKind == DocumentTimeKind.Modified ? "TimeModified" : TimeKind == DocumentTimeKind.Recorded ? "TimeRecorded" : "TimeAccessed") + Timestamp.ToLocalTime().ToString(Text.T("TimeFormat"), CultureInfo.CurrentCulture);
     public IEnumerable<string> AppKeys => (string.IsNullOrEmpty(RelatedApps) ? App : RelatedApps).Split(';');
-    public string StatusText => string.Join(Text.T("ListSeparator"), AppKeys.Select(key => AppCatalog.Definitions.FirstOrDefault(app => app.Key == key)?.Name ?? key))
-        + Text.T("StatusSeparator") + Source + Text.T("StatusSeparator") + Text.T(IsNetwork ? "NetworkDocument" : Location.StartsWith("onenote:", StringComparison.Ordinal) ? "Notebook" : IsCloud ? "CloudDocument" : "LocalDocument");
+    internal bool UsesSourceOrder => SourceOrder.HasValue && TimeKind is DocumentTimeKind.Modified or DocumentTimeKind.Unknown;
+    public string DetailsText => string.Join(Text.T("StatusSeparator"), TimestampText,
+        AppPlatformCatalog.Default.ApplicationName(App), DocumentKind);
+    private string DocumentKind => IsNetwork ? Text.T("NetworkDocument")
+        : AppPlatformCatalog.Default.DocumentKind(this) ?? Text.T(IsCloud ? "CloudDocument" : "LocalDocument");
 }
 
 internal sealed record RecentResult(IReadOnlyList<RecentItem> Items, IReadOnlyList<string> Warnings, bool AllSourcesFailed, bool HasSourceSnapshots = false);
@@ -22,71 +25,47 @@ internal sealed record RecentResult(IReadOnlyList<RecentItem> Items, IReadOnlyLi
 internal static class Recent
 {
     public static RecentResult GetItems(AppSettings settings, IReadOnlySet<string> installedApps,
-        EdgeHistoryReader edge, CancellationToken token, IReadOnlyList<DetectedApp>? detectedApps = null, RecentSourceCache? snapshots = null)
+        IEnumerable<AppPlatformRecentSource> sources, CancellationToken token, RecentSourceCache? snapshots = null, AppPlatformCatalog? platforms = null)
     {
         using var operation = LogService.StartOperation("Recent", "Collect");
         var items = new List<RecentItem>();
         var warnings = new List<string>();
         snapshots ??= new();
+        platforms ??= AppPlatformCatalog.Default;
         var active = new HashSet<string>(StringComparer.Ordinal);
-        int enabled = 0, failed = 0;
-        void Read(string key, string name, Func<List<RecentItem>, bool> read, bool preserveOnFailure = true)
+        int failed = 0;
+        foreach (var source in sources)
         {
-            active.Add(key);
-            enabled++;
+            token.ThrowIfCancellationRequested();
+            if (!active.Add(source.Key)) continue;
             var fresh = new List<RecentItem>();
             bool succeeded = false;
             bool completed = false;
-            try { token.ThrowIfCancellationRequested(); succeeded = read(fresh); completed = true; }
+            try { succeeded = source.Read(fresh, warnings, token); completed = true; }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
-                warnings.Add(Text.F("SourceFailed", name));
-                LogService.Write("Recent", $"Source failed source={name}", ex, level: LogService.LogLevel.Warn);
+                warnings.Add(Text.F("SourceFailed", source.Name));
+                LogService.Write("Recent", $"Source failed source={source.Name}", ex, level: LogService.LogLevel.Warn);
             }
             if (!succeeded) failed++;
-            var retained = snapshots.Update(key, fresh, succeeded || (!preserveOnFailure && completed), settings.CacheMaxAgeDays);
-            items.AddRange(RecentSourceCache.Filter(retained, settings, installedApps, token));
-            if (!succeeded) LogService.Write("Recent", $"Source snapshot preserved source={key} count={retained.Count}");
+            var retained = snapshots.Update(source.Key, fresh, succeeded || (!source.PreserveOnFailure && completed), settings.CacheMaxAgeDays);
+            items.AddRange(RecentSourceCache.Filter(retained, settings, installedApps, token, platforms: platforms));
+            if (!succeeded) LogService.Write("Recent", $"Source snapshot preserved source={source.Key} count={retained.Count}");
         }
-        if (settings.IncludeRegistry)
-            foreach (var app in AppCatalog.Definitions.Where(app => app.HasRecentDocuments && (!settings.UseInstalledAppsOnly || installedApps.Contains(app.Key))))
-            foreach (string version in AppCatalog.OfficeVersions)
-            foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
-                Read($"office:{app.Key}:{version}:{view}", Text.T("SourceOffice"), output =>
-                {
-                    ReadRegistryItems(output, app.Key, version, view, token);
-                    return true;
-                });
-        if (settings.IncludeCache)
-            foreach (var folder in new[] { Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData })
-            {
-                string directory = Path.Combine(Environment.GetFolderPath(folder), "Microsoft", "Office", "Recent");
-                Read("cache:" + directory, Text.T("SourceCache"), output => AddCacheItems(output, settings, installedApps, warnings, token, directory));
-            }
-        if (settings.IncludeWindowsRecent) Read("windows", Text.T("SourceWindows"), output => { output.AddRange(WindowsRecentReader.Read(settings, installedApps, token)); return true; });
-        if (settings.IncludeJumpLists)
-            foreach (var app in (detectedApps ?? []).Where(app => app.IsInstalled || !settings.UseInstalledAppsOnly))
-            foreach (string id in (app.RecentAppIds ?? []).Concat(app.AppUserModelId == null ? [] : new[] { app.AppUserModelId }).Distinct(StringComparer.Ordinal))
-                Read($"jump:{app.Definition.Key}:{id}", Text.F("AppJumpList", app.Definition.Name), output =>
-                {
-                    output.AddRange(JumpListReader.ReadItems(app, id, settings, token));
-                    return true;
-                });
-        if (settings.IncludeEdgeHistory) Read("edge", Text.T("SourceEdge"), output => { output.AddRange(edge.Read(settings, warnings, token)); return !edge.LastReadFailed; }, false);
         snapshots.Retain(active);
-        var merged = Merge(items, settings.MaxItems).Select(DocumentPreview.Refresh).ToArray();
+        var merged = Merge(items, platforms).Select(DocumentPreview.Refresh).ToArray();
         LogService.Write("Recent", $"Collect complete candidates={items.Count} items={merged.Length} warnings={warnings.Count}");
-        return new(merged, warnings.Distinct().ToArray(), enabled > 0 && failed == enabled, true);
+        return new(merged, warnings.Distinct().ToArray(), active.Count > 0 && failed == active.Count, true);
     }
 
-    internal static IReadOnlyList<RecentItem> Merge(IEnumerable<RecentItem> candidates, int maximum)
+    internal static IReadOnlyList<RecentItem> Merge(IEnumerable<RecentItem> candidates, AppPlatformCatalog? platforms = null)
     {
         var merged = new Dictionary<string, RecentItem>(StringComparer.Ordinal);
         foreach (var candidate in candidates)
         {
             if (!DocumentLocation.TryParse(candidate.Location, out _, out _)) continue;
-            var item = NormalizeApplication(candidate);
+            var item = NormalizeApplication(candidate, platforms);
             if (!merged.TryGetValue(item.Identity, out var previous)) { merged[item.Identity] = item; continue; }
             bool itemVisit = item.TimeKind is DocumentTimeKind.Accessed or DocumentTimeKind.Recorded;
             bool previousVisit = previous.TimeKind is DocumentTimeKind.Accessed or DocumentTimeKind.Recorded;
@@ -94,94 +73,26 @@ internal static class Recent
                 : item.Timestamp > previous.Timestamp || (item.Timestamp == previous.Timestamp && item.TimeKind < previous.TimeKind) ? item : previous;
             merged[item.Identity] = winner with
             {
+                AllowDirectory = previous.AllowDirectory || item.AllowDirectory,
                 RelatedApps = string.Join(';', previous.AppKeys.Concat(item.AppKeys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)),
                 Source = string.Join(Text.T("ListSeparator"), previous.Source.Split(Text.T("ListSeparator"), StringSplitOptions.None).Concat(item.Source.Split(Text.T("ListSeparator"), StringSplitOptions.None)).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
             };
         }
-        return merged.Values.OrderByDescending(item => item.Timestamp).ThenBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase)
-            .Take(Math.Max(0, maximum)).ToArray();
+        return merged.Values.OrderByDescending(item => item.UsesSourceOrder ? DateTimeOffset.MinValue : item.Timestamp)
+            .ThenBy(item => item.UsesSourceOrder ? item.App : "", StringComparer.Ordinal)
+            .ThenBy(item => item.UsesSourceOrder ? item.SourceOrder : null)
+            .ThenBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
     }
 
-    internal static RecentItem NormalizeApplication(RecentItem item) => DocumentLocation.Extension(item.Location) == ".txt"
-        ? item with { App = "Notepad", RelatedApps = "Notepad" } : item;
+    internal static RecentItem NormalizeApplication(RecentItem item, AppPlatformCatalog? platforms = null) =>
+        (platforms ?? AppPlatformCatalog.Default).NormalizeRecentDocument(item);
 
-    private static void ReadRegistryItems(List<RecentItem> items, string app, string version, RegistryView view, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, view);
-        using var root = baseKey.OpenSubKey($@"SOFTWARE\Microsoft\Office\{version}\{(app == "Project" ? "MS Project" : app)}");
-        using var legacy = root?.OpenSubKey("File MRU");
-        AddMruKey(legacy, app, items, token);
-        using var accounts = root?.OpenSubKey("User MRU");
-        foreach (var account in accounts?.GetSubKeyNames() ?? [])
-        {
-            token.ThrowIfCancellationRequested();
-            using var mru = accounts!.OpenSubKey(account + @"\File MRU");
-            AddMruKey(mru, app, items, token);
-        }
-        AddApplicationKeys(root, app, items, token);
-    }
-
-    private static void AddMruKey(RegistryKey? key, string app, List<RecentItem> items, CancellationToken token)
-    {
-        if (key == null) return;
-        foreach (var name in key.GetValueNames())
-        {
-            token.ThrowIfCancellationRequested();
-            string index = name.StartsWith("Item ", StringComparison.OrdinalIgnoreCase) ? name[5..] : name;
-            if (!int.TryParse(index, out _) || key.GetValue(name) is not string raw) continue;
-            string location = ExtractMruLocation(raw);
-            if (location.StartsWith('Z') && DocumentLocation.TryParse(location[1..], out _, out _)) location = location[1..];
-            if (!TryCreate(location, app, "Office", DocumentLocation.ParseMruTimestamp(raw), out var item)) continue;
-            items.Add(item!);
-        }
-    }
-
-    internal static string ExtractMruLocation(string raw)
-    {
-        int delimiter = raw.IndexOf('*');
-        return ((raw.StartsWith('[') || DocumentLocation.ParseMruTimestamp(raw).HasValue) && delimiter >= 0 ? raw[(delimiter + 1)..] : raw).Trim();
-    }
-
-    private static void AddApplicationKeys(RegistryKey? root, string app, List<RecentItem> items, CancellationToken token)
-    {
-        if (root == null) return;
-        string[] paths = app switch
-        {
-            "Access" => ["Settings"],
-            "Project" => ["Recent File List", @"Settings\Recent File List"],
-            "Visio" => ["Application"],
-            "OneNote" => ["OpenNotebooks"],
-            _ => []
-        };
-        foreach (string path in paths)
-        {
-            using var key = root.OpenSubKey(path);
-            if (key == null) continue;
-            foreach (string name in key.GetValueNames())
-            {
-                token.ThrowIfCancellationRequested();
-                bool match = app == "OneNote" || System.Text.RegularExpressions.Regex.IsMatch(name, app == "Access" ? @"^MRU\d+$" : app == "Visio" ? @"^LastFile\d+$" : @"^File\s*\d+$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
-                if (!match || key.GetValue(name) is not string raw) continue;
-                AddApplicationRecord(raw, app, items);
-            }
-        }
-    }
-
-    internal static void AddApplicationRecord(string raw, string app, List<RecentItem> items)
-    {
-        string target = ExtractMruLocation(raw);
-        bool notebook = app == "OneNote";
-        if (notebook && !target.StartsWith("onenote:", StringComparison.OrdinalIgnoreCase)) target = "onenote:" + target;
-        if (!AppCatalog.IsDocument(target, app)) return;
-        if (TryCreate(target, app, notebook ? Text.T("Notebooks") : Text.F("AppRecent", app), DocumentLocation.ParseMruTimestamp(raw), out var item)) items.Add(item!);
-    }
-
-    internal static bool TryCreate(string location, string app, string source, DateTimeOffset? accessed, out RecentItem? item)
+    internal static bool TryCreate(string location, string app, string source, DateTimeOffset? accessed, out RecentItem? item,
+        bool allowDirectory = false, int? sourceOrder = null)
     {
         item = null;
         if (!DocumentLocation.TryParse(location, out var target, out var cloud)) return false;
-        var availability = cloud ? FileAvailability.Available : DocumentLocation.Availability(target);
+        var availability = cloud ? FileAvailability.Available : DocumentLocation.Availability(target, allowDirectory);
         if (availability == FileAvailability.Missing) return false;
         DateTimeOffset? modified = null;
         if (!accessed.HasValue && !cloud && availability == FileAvailability.Available)
@@ -191,47 +102,124 @@ internal static class Recent
             { LogService.Write("Recent", "Document timestamp unavailable", ex, level: LogService.LogLevel.Debug); }
         }
         var timeKind = accessed.HasValue ? DocumentTimeKind.Accessed : modified.HasValue ? DocumentTimeKind.Modified : DocumentTimeKind.Unknown;
-        item = NormalizeApplication(new(DocumentLocation.Title(target), target, accessed ?? modified ?? DateTimeOffset.MinValue, app, source, cloud, timeKind, availability == FileAvailability.Network));
+        item = NormalizeApplication(new(DocumentLocation.Title(target), target, accessed ?? modified ?? DateTimeOffset.MinValue, app, source, cloud, timeKind, availability == FileAvailability.Network,
+            AllowDirectory: allowDirectory, SourceOrder: sourceOrder));
+        return true;
+    }
+}
+
+#region Source snapshots
+
+internal sealed class RecentSourceCache(Func<DateTimeOffset>? clock = null)
+{
+    private sealed record Snapshot(DateTimeOffset SavedAt, IReadOnlyList<RecentItem> Items);
+    private readonly Dictionary<string, Snapshot> _snapshots = new(StringComparer.Ordinal);
+    private readonly Func<DateTimeOffset> _clock = clock ?? (() => DateTimeOffset.UtcNow);
+
+    public IReadOnlyList<RecentItem> Update(string key, IReadOnlyList<RecentItem> items, bool succeeded, int? ageDays = null)
+    {
+        if (succeeded) { _snapshots[key] = new(_clock(), items.ToArray()); return items; }
+        if (!_snapshots.TryGetValue(key, out var snapshot)) return [];
+        if (snapshot.SavedAt >= _clock().AddDays(-(ageDays ?? ConfigService.Settings.CacheMaxAgeDays))) return snapshot.Items;
+        _snapshots.Remove(key);
+        return [];
+    }
+
+    public void Retain(IReadOnlySet<string> active)
+    {
+        foreach (string key in _snapshots.Keys.Where(key => !active.Contains(key)).ToArray()) _snapshots.Remove(key);
+    }
+
+    internal static IReadOnlyList<RecentItem> Filter(IEnumerable<RecentItem> items, AppSettings settings,
+        IReadOnlySet<string> installed, CancellationToken token, DateTimeOffset? now = null, AppPlatformCatalog? platforms = null)
+    {
+        platforms ??= AppPlatformCatalog.Default;
+        var result = new List<RecentItem>();
+        var cutoff = (now ?? DateTimeOffset.UtcNow).AddDays(-settings.CacheMaxAgeDays);
+        foreach (var candidate in items)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!DocumentLocation.TryParse(candidate.Location, out var target, out var cloud)) continue;
+            var item = Recent.NormalizeApplication(candidate, platforms);
+            if (item.TimeKind != DocumentTimeKind.Unknown && !item.UsesSourceOrder && item.Timestamp < cutoff) continue;
+            if (!cloud && DocumentLocation.Availability(target, item.AllowDirectory) == FileAvailability.Missing) continue;
+            var original = item.AppKeys.ToArray();
+            var apps = original.Where(app => !settings.UseInstalledAppsOnly || installed.Contains(app)
+                || platforms.AllowsRecentWithoutInstalledApplication(app)).Distinct(StringComparer.Ordinal).ToArray();
+            if (apps.Length == 0) continue;
+            result.Add(apps.SequenceEqual(original, StringComparer.Ordinal) ? item
+                : item with { App = apps.Contains(item.App, StringComparer.Ordinal) ? item.App : apps[0], RelatedApps = string.Join(';', apps) });
+        }
+        return result;
+    }
+}
+
+#endregion
+
+#region Document previews
+
+internal static class DocumentPreview
+{
+    public static string Key(RecentItem item) => item.Identity + ":" + item.Timestamp.UtcTicks + ":" + item.Revision
+        + (item.IsCloud ? ":" + IconExtension(item) + ":" + item.App : "");
+
+    public static string IconExtension(RecentItem item)
+    {
+        string extension = DocumentLocation.Extension(item.Location);
+        if (!item.IsCloud || IsFileType(extension)) return extension;
+        string titleExtension = Path.GetExtension(item.Title).ToLowerInvariant();
+        return IsFileType(titleExtension) ? titleExtension : "";
+    }
+
+    private static bool IsFileType(string extension) =>
+        extension.Length is > 1 and <= 17 && extension.Skip(1).All(char.IsAsciiLetterOrDigit)
+        && extension is not (".asp" or ".aspx" or ".cgi" or ".htm" or ".html" or ".jsp" or ".php");
+
+    public static RecentItem Refresh(RecentItem item)
+    {
+        if (item.IsCloud || item.IsNetwork) return item;
+        try
+        {
+            var file = new FileInfo(item.Location);
+            return file.Exists ? item with { Revision = $"{file.LastWriteTimeUtc.Ticks}:{file.Length}" } : item;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogService.Write("Icon", "Document preview metadata unavailable", ex, level: LogService.LogLevel.Debug);
+            return item;
+        }
+    }
+}
+
+internal sealed class PreviewRequestState
+{
+    private string _version = "", _loaded = "";
+    private int _generation;
+    private bool _pending;
+
+    public void Update(string version)
+    {
+        if (_version == version) return;
+        _version = version;
+        _generation++;
+        _pending = false;
+    }
+
+    public bool TryBegin(out int request)
+    {
+        request = _generation;
+        if (_pending || _loaded == _version) return false;
+        _pending = true;
         return true;
     }
 
-    private static bool AddCacheItems(List<RecentItem> items, AppSettings settings, IReadOnlySet<string> installedApps,
-        List<string> warnings, CancellationToken token, string directory)
+    public bool Complete(int request, bool hasImage)
     {
-        var candidates = new List<(string Path, DateTimeOffset Timestamp)>();
-        int attempted = 0, successful = 0;
-        foreach (string root in new[] { directory })
-        {
-            if (!SourcePath.Exists(root, true)) continue;
-            attempted++;
-            try
-            {
-                var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint };
-                foreach (string path in Directory.EnumerateFiles(root, "*", options))
-                {
-                    token.ThrowIfCancellationRequested();
-                    if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) && !path.EndsWith(".url", StringComparison.OrdinalIgnoreCase)) continue;
-                    var time = new DateTimeOffset(File.GetLastWriteTimeUtc(path));
-                    if (time >= DateTimeOffset.UtcNow.AddDays(-settings.CacheMaxAgeDays)) candidates.Add((path, time));
-                }
-                successful++;
-            }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception ex)
-            {
-                warnings.Add(Text.T("CacheFailed"));
-                LogService.Write("Recent", "Cache enumeration failed", ex, level: LogService.LogLevel.Warn);
-            }
-        }
-        foreach (var candidate in candidates.OrderByDescending(candidate => candidate.Timestamp).Take(settings.MaxCacheItems))
-        {
-            token.ThrowIfCancellationRequested();
-            string? target = ShortcutReader.Read(candidate.Path);
-            if (target == null || !DocumentLocation.TryParse(target, out _, out _)) continue;
-            string? app = AppCatalog.FromExtension(DocumentLocation.Extension(target));
-            if (app == null || (settings.UseInstalledAppsOnly && app != "PDF" && !installedApps.Contains(app))) continue;
-            if (TryCreate(target, app, Text.T("Cache"), candidate.Timestamp, out var item)) items.Add(item!);
-        }
-        return attempted == 0 || successful > 0;
+        if (request != _generation) return false;
+        _pending = false;
+        if (hasImage) _loaded = _version;
+        return hasImage;
     }
 }
+
+#endregion

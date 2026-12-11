@@ -16,7 +16,7 @@ internal sealed class IconService
 
     public void SetApplications(IReadOnlyList<DetectedApp> apps, bool force)
     {
-        _applications = apps.ToDictionary(app => app.Definition.Key, StringComparer.OrdinalIgnoreCase);
+        _applications = apps.ToDictionary(app => app.Key, StringComparer.OrdinalIgnoreCase);
         if (force) _applicationGeneration++;
     }
 
@@ -31,7 +31,7 @@ internal sealed class IconService
         {
             var icon = await task;
             token.ThrowIfCancellationRequested();
-            _cache.Set(key, icon);
+            if (icon != null) _cache.Set(key, icon);
             return icon;
         }
         finally { _pending.Remove(key); }
@@ -39,6 +39,7 @@ internal sealed class IconService
 
     private async Task<ImageSource?> LoadDocumentAsync(RecentItem item, CancellationToken token)
     {
+        string extension = DocumentPreview.IconExtension(item);
         await _workers.WaitAsync(token);
         try
         {
@@ -58,25 +59,40 @@ internal sealed class IconService
                 catch (OperationCanceledException) { throw; }
                 catch (Exception ex) { LogService.Write("Icon", "Cached thumbnail unavailable", ex, level: LogService.LogLevel.Debug); }
             }
-            string extension = DocumentLocation.Extension(item.Location);
-            string typeKey = "extension:" + extension;
-            if (_cache.TryGet(typeKey, out var typeIcon)) return typeIcon;
-            byte[]? png = await Task.Run(() => SystemIconReader.ForExtension(extension), token);
-            token.ThrowIfCancellationRequested();
-            if (png != null)
+            if (extension.Length != 0 && await LoadFileTypeIconAsync(extension, item.IsCloud, token) is { } typeIcon)
             {
-                var image = await FromBytesAsync(png, token);
-                _cache.Set(typeKey, image);
-                return image;
+                if (item.IsCloud) LogService.Write("Icon", $"Cloud document icon loaded source=file-type extension={extension}", level: LogService.LogLevel.Debug);
+                return typeIcon;
             }
         }
         finally { _workers.Release(); }
-        return _applications.TryGetValue(item.App, out var app) ? await ForAppAsync(app, token) : null;
+        if (_applications.TryGetValue(item.App, out var app) && await ForAppAsync(app, token) is { } appIcon)
+        {
+            if (item.IsCloud) LogService.Write("Icon", $"Cloud document icon loaded source=application app={app.Key}", level: LogService.LogLevel.Debug);
+            return appIcon;
+        }
+        if (!item.IsCloud) return null;
+        var generic = await LoadFileTypeIconAsync("", false, token);
+        LogService.Write("Icon", generic != null ? "Cloud document icon loaded source=generic" : "Cloud document icon unavailable", level: LogService.LogLevel.Debug);
+        return generic;
+    }
+
+    private async Task<ImageSource?> LoadFileTypeIconAsync(string extension, bool specific, CancellationToken token)
+    {
+        string key = specific ? "specific-extension:" + extension : "extension:" + extension;
+        if (_cache.TryGet(key, out var cached)) return cached;
+        byte[]? png = await Task.Run(() => specific ? SystemIconReader.ForSpecificExtension(extension) : SystemIconReader.ForExtension(extension), token);
+        token.ThrowIfCancellationRequested();
+        if (png == null) return null;
+        var image = await FromBytesAsync(png, token);
+        _cache.Set(key, image);
+        return image;
     }
 
     public async Task<ImageSource?> ForAppAsync(DetectedApp app, CancellationToken token)
     {
-        string key = $"app:{_applicationGeneration}:{app.Definition.Key}:{app.Executable}:{app.AppUserModelId}";
+        string targets = string.Join('|', app.Targets.Select(target => $"{target.Kind}:{target.Value}"));
+        string key = $"app:{_applicationGeneration}:{app.Key}:{targets}";
         if (_cache.TryGet(key, out var cached)) return cached;
         if (_pending.TryGetValue(key, out var pending)) return await pending;
         var task = LoadApplicationAsync(app, token);

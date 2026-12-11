@@ -5,7 +5,7 @@
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.dll"/>
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.ApplicationModel.DynamicDependency.Projection.dll"/>
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Projection.dll"/>
-    <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.AppLifecycle.Projection.dll"/>
+    <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.AppLifecycle.Projection.dll" Condition="'$(HubStoreBuild)' != 'true'"/>
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.AppNotifications.Builder.Projection.dll"/>
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.AppNotifications.Projection.dll"/>
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.BadgeNotifications.Projection.dll"/>
@@ -29,13 +29,32 @@
       <ResolvedCompileFileDefinitions Remove="@(ResolvedCompileFileDefinitions)" Condition="$([System.String]::Copy('$(_UnusedWindowsAppSdkNames)').Contains(';%(ResolvedCompileFileDefinitions.Filename)%(ResolvedCompileFileDefinitions.Extension);'))"/>
     </ItemGroup>
   </Target>
-  <Target Name="PrepareEmbeddedHostConfiguration" BeforeTargets="GenerateBuildDependencyFile;GenerateBuildRuntimeConfigurationFiles" Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub'">
+  <Target Name="EmbedUpdateWorker" BeforeTargets="AssignTargetPaths"
+          Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub' And '$(HubStoreBuild)' != 'true' And '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_UpdateWorkerAudit Condition="'$(NuGetAudit)' == 'false'">false</_UpdateWorkerAudit>
+      <_UpdateWorkerAudit Condition="'$(_UpdateWorkerAudit)' == ''">true</_UpdateWorkerAudit>
+      <_UpdateWorkerProject>$(HubRoot)Components\Installer\EricWorkHub.Update.csproj</_UpdateWorkerProject>
+    </PropertyGroup>
+    <MSBuild Projects="$(_UpdateWorkerProject)" Targets="Restore"
+             RemoveProperties="RuntimeIdentifier;TargetFramework;SelfContained;WindowsAppSDKSelfContained;Platform;PlatformTarget"
+             Properties="Configuration=Release;NuGetAudit=$(_UpdateWorkerAudit);RestoreIgnoreFailedSources=true" />
+    <MSBuild Projects="$(_UpdateWorkerProject)" Targets="Build"
+             RemoveProperties="RuntimeIdentifier;TargetFramework;SelfContained;WindowsAppSDKSelfContained;Platform;PlatformTarget"
+             Properties="Configuration=Release;NuGetAudit=$(_UpdateWorkerAudit);RestoreIgnoreFailedSources=true">
+      <Output TaskParameter="TargetOutputs" ItemName="_BuiltUpdateWorker"/>
+    </MSBuild>
+    <ItemGroup>
+      <EmbeddedResource Include="@(_BuiltUpdateWorker)" LogicalName="EricWorkHub.Update.exe" WithCulture="false"/>
+    </ItemGroup>
+  </Target>
+  <Target Name="PrepareEmbeddedHostConfiguration" BeforeTargets="GenerateBuildDependencyFile;GenerateBuildRuntimeConfigurationFiles" Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub' And '$(HubStoreBuild)' != 'true'">
     <PropertyGroup>
       <ProjectDepsFilePath>$(IntermediateOutputPath)$(AssemblyName).deps.json</ProjectDepsFilePath>
       <ProjectRuntimeConfigFilePath>$(IntermediateOutputPath)$(AssemblyName).runtimeconfig.json</ProjectRuntimeConfigFilePath>
     </PropertyGroup>
   </Target>
-  <Target Name="EmbedHostConfiguration" AfterTargets="Build" DependsOnTargets="PrepareEmbeddedHostConfiguration" Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub'">
+  <Target Name="EmbedHostConfiguration" AfterTargets="Build" DependsOnTargets="PrepareEmbeddedHostConfiguration" Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub' And '$(HubStoreBuild)' != 'true'">
     <ItemGroup>
       <_HostConfigurationBundle Include="$(IntermediateOutputPath)apphost.exe" RelativePath="$(AssemblyName).exe"/>
       <_HostConfigurationBundle Include="$(ProjectDepsFilePath)" RelativePath="$(AssemblyName).deps.json"/>

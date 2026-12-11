@@ -5,11 +5,11 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text;
 using System.Text.Json;
-using YamlDotNet.RepresentationModel;
 
 internal static class ReleasePackageValidation
 {
     internal static readonly byte[] BundleMarker = Convert.FromHexString("8B1202B96A612038727B930214D7A03213F5B9E6EFAE3318EE3B2DCE24B36AAE");
+    internal static readonly string[] XamlResources = ["App.xbf", "MainWindow.xbf", "UI/NotificationCenterControl.xbf", "UI/SettingsFlyoutControl.xbf", "UI/UpdateHistoryOverlayControl.xbf", "UI/AnnouncementFlyoutControl.xbf"];
 
     public static void Validate(string archivePath, string repository)
     {
@@ -29,7 +29,13 @@ internal static class ReleasePackageValidation
         using var pe = new PEReader(new MemoryStream(main));
         var metadata = pe.GetMetadataReader();
         if (metadata.GetAssemblyDefinition().Version.ToString() != AppVersion.Version + ".0") throw new InvalidDataException("Release assembly version mismatch");
-        if (metadata.AssemblyReferences.Any(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name) == "EricWorkHub.Core")) throw new InvalidDataException("Separate Core assembly found");
+        if (files.Keys.Any(name => !name.Equals("EricWorkHub.dll", StringComparison.OrdinalIgnoreCase)
+            && name.StartsWith("EricWorkHub.", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+            || metadata.AssemblyReferences.Any(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name).StartsWith("EricWorkHub.", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Separate internal assembly found");
+        var types = metadata.TypeDefinitions.Select(handle => metadata.GetString(metadata.GetTypeDefinition(handle).Name)).ToHashSet(StringComparer.Ordinal);
+        foreach (var platform in AppPlatformCatalog.Default.Platforms)
+            if (!types.Contains(platform.GetType().Name)) throw new InvalidDataException("Missing compiled platform: " + platform.Info.Id);
         var resources = metadata.ManifestResources.ToDictionary(handle => metadata.GetString(metadata.GetManifestResource(handle).Name), handle => metadata.GetManifestResource(handle));
         byte[] Resource(string name)
         {
@@ -40,18 +46,22 @@ internal static class ReleasePackageValidation
             int size = section.GetReader(offset, 4).ReadInt32();
             return section.GetContent(offset + 4, size).ToArray();
         }
-        foreach (string name in new[] { "App.xbf", "MainWindow.xbf" })
+        foreach (string name in XamlResources)
         {
-            byte[] resource = Resource("EricWorkHub.Xaml." + name);
+            byte[] resource = Resource("EricWorkHub.Xaml." + name.Replace('/', '.'));
             if (resource.Length < 16 || !resource.AsSpan(0, 4).SequenceEqual(new byte[] { 88, 66, 70, 0 })) throw new InvalidDataException("Invalid embedded XBF: " + name);
             byte[] compiled = File.ReadAllBytes(Path.Combine(repository, "obj", "Release", "net10.0-windows10.0.26100", "win-x64", name));
             if (!resource.AsSpan().SequenceEqual(compiled)) throw new InvalidDataException("Release XBF differs from compiled XAML: " + name);
         }
         byte[] text = Resource("EricWorkHub.text.yaml");
+        if (files.ContainsKey("EricWorkHub.Update.exe")) throw new InvalidDataException("Loose update worker found");
+        byte[] updateWorker = Resource("EricWorkHub.Update.exe");
         if (!text.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(repository, "text.yaml")))) throw new InvalidDataException("Release text resource differs from source");
-        var yaml = new YamlStream();
-        yaml.Load(new StringReader(Encoding.UTF8.GetString(text)));
-        if (yaml.Documents.Single().RootNode is not YamlMappingNode { Children.Count: > 30 }) throw new InvalidDataException("Invalid embedded text resource");
+        var translations = Text.ReadYaml(Encoding.UTF8.GetString(text));
+        if (!translations.TryGetValue(Text.ChineseLanguage, out var chinese) || chinese.Count <= 30
+            || !translations.TryGetValue(Text.EnglishLanguage, out var english)
+            || !chinese.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(english.Keys))
+            throw new InvalidDataException("Invalid bilingual text resource");
         var bundle = ReadBundle(files["EricWorkHub.exe"]);
         using var configuration = JsonDocument.Parse(bundle["EricWorkHub.runtimeconfig.json"]);
         var runtime = configuration.RootElement.GetProperty("runtimeOptions");
@@ -81,17 +91,50 @@ internal static class ReleasePackageValidation
         Directory.CreateDirectory(directory);
         try
         {
-            foreach (string name in new[] { "EricWorkHub.exe", "EricWorkHub.dll" })
+            foreach (string name in new[] { "EricWorkHub.exe", "EricWorkHub.dll", "EricWorkHub.Update.exe" })
             {
                 string path = Path.Combine(directory, name);
-                File.WriteAllBytes(path, files[name]);
+                File.WriteAllBytes(path, name == "EricWorkHub.Update.exe" ? updateWorker : files[name]);
                 if (FileVersionInfo.GetVersionInfo(path).FileVersion != AppVersion.Version + ".0") throw new InvalidDataException("Release file version mismatch: " + name);
             }
             using var host = new PEReader(new MemoryStream(files["EricWorkHub.exe"]));
             if (host.PEHeaders.CoffHeader.Machine != Machine.Amd64) throw new InvalidDataException("Release host is not x64");
+            using var worker = new PEReader(new MemoryStream(updateWorker));
+            if (worker.PEHeaders.CoffHeader.Machine != Machine.Amd64) throw new InvalidDataException("Update worker is not x64");
+            VerifyWorkerStarts(updateWorker);
         }
         finally { Directory.Delete(directory, true); }
-        Console.WriteLine("PASS actual Release ZIP: embedded XBF, text, host configuration, versions and dependency completeness; no execution");
+        Console.WriteLine("PASS installer payload: embedded XBF, text, host configuration, update worker, versions and dependencies");
+    }
+
+    private static void VerifyWorkerStarts(byte[] worker)
+    {
+        string id = Guid.NewGuid().ToString("N");
+        string stage = Path.Combine(ConfigService.SystemCachePath, "update", id);
+        Directory.CreateDirectory(stage);
+        string path = Path.Combine(stage, UpdateTransfer.WorkerName);
+        try
+        {
+            File.WriteAllBytes(path, worker);
+            var start = new ProcessStartInfo(path) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = stage };
+            foreach (string argument in new[] { id, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                AppVersion.Version, "1", "Reinstall", "sha256:" + new string('a', 64) })
+                start.ArgumentList.Add(argument);
+            using var process = Process.Start(start) ?? throw new InvalidDataException("Embedded updater did not start");
+            if (!process.WaitForExit(10000))
+            {
+                process.Kill();
+                process.WaitForExit();
+                throw new InvalidDataException("Embedded updater did not refuse an unregistered controller");
+            }
+            if (process.ExitCode != 2 || File.Exists(Path.Combine(stage, UpdateTransfer.InstallerName)))
+                throw new InvalidDataException("Embedded updater did not gate updates on the registered controller");
+        }
+        finally
+        {
+            File.Delete(path);
+            Directory.Delete(stage);
+        }
     }
 
     internal static IReadOnlyDictionary<string, byte[]> ReadBundle(byte[] host)

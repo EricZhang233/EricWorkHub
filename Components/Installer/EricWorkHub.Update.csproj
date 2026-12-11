@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ApplicationIcon>$(HubRoot)ico.ico</ApplicationIcon>
+    <GenerateBindingRedirectsOutputType>false</GenerateBindingRedirectsOutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(HubRoot)Core/InstallationPaths.cs" Link="InstallationPaths.cs" />
+    <Compile Include="$(HubRoot)Core/InstallOperation.cs" Link="InstallOperation.cs" />
+    <Compile Include="$(HubRoot)Core/UpdateTransfer.cs" Link="UpdateTransfer.cs" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+</Project>

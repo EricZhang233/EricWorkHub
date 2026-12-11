@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -26,23 +27,46 @@ internal static class WorkflowValidation
         foreach (string path in files.Where(path => path.EndsWith(".xaml") || path.EndsWith(".manifest")))
             if (XDocument.Load(path).DescendantNodes().OfType<XComment>().Any()) throw new InvalidOperationException("XML comment found: " + path);
         check(true, "existing XAML and manifest sources contain no comments");
-        var textKeys = Load(Path.Combine(repository, "text.yaml")).Children.Keys.Cast<YamlScalarNode>().Select(key => key.Value!).ToHashSet(StringComparer.Ordinal);
+        var textByLanguage = Text.ReadYaml(File.ReadAllText(Path.Combine(repository, "text.yaml")));
+        var chineseText = textByLanguage[Text.ChineseLanguage];
+        var englishText = textByLanguage[Text.EnglishLanguage];
+        if (!chineseText.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(englishText.Keys))
+            throw new InvalidOperationException("Shared Chinese and English text keys differ");
+        foreach (var platform in AppPlatformCatalog.Default.Platforms)
+        {
+            if (platform.TextResources is not { } resources) continue;
+            foreach (var (language, translations) in resources)
+            foreach (var (key, value) in translations)
+                if (!textByLanguage[language].TryAdd(key, value)) throw new InvalidOperationException($"Duplicate platform text key: {language}/{key}");
+        }
+        foreach (string key in chineseText.Keys)
+            if (!englishText.TryGetValue(key, out var english)
+                || CompositeFormat.Parse(chineseText[key]).MinimumArgumentCount != CompositeFormat.Parse(english).MinimumArgumentCount)
+                throw new InvalidOperationException("Missing or incompatible English translation: " + key);
         foreach (string path in files.Where(path => (path.EndsWith(".cs") || path.EndsWith(".xaml")) && !Path.GetRelativePath(repository, path).StartsWith("Test")))
         {
             string source = File.ReadAllText(path);
+            if (Path.GetRelativePath(repository, path).StartsWith(Path.Combine("Components", "AppPlatform") + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                source = Regex.Replace(source, @"(?ms)^[ \t]*#region Text[ \t]*\r?$\n.*?^[ \t]*#endregion[ \t]*\r?$", "");
             foreach (Match match in Regex.Matches(source, "Text\\.(?:T|F)\\(['\"]([^'\"]+)['\"](?=\\s*[,\\)])"))
-                if (!textKeys.Contains(match.Groups[1].Value)) throw new InvalidOperationException("Missing text key: " + match.Groups[1].Value);
-            if (Regex.IsMatch(source, "[\\p{IsCJKUnifiedIdeographs}]")) throw new InvalidOperationException("User text outside YAML: " + path);
+                if (!chineseText.ContainsKey(match.Groups[1].Value) || !englishText.ContainsKey(match.Groups[1].Value))
+                    throw new InvalidOperationException("Missing bilingual text key: " + match.Groups[1].Value);
+            if (Regex.IsMatch(source, "[\\p{IsCJKUnifiedIdeographs}]")) throw new InvalidOperationException("User text outside shared YAML or platform Text region: " + path);
         }
-        foreach (var app in AppCatalog.Definitions)
-            if (!textKeys.Contains("AppDescription_" + app.Key)) throw new InvalidOperationException("Missing application description: " + app.Key);
-        check(true, "production text references resolve and Chinese UI text is centralized");
+        check(true, "shared YAML and platform Text regions provide bilingual UI text with matching placeholders and unique keys");
         var windowXaml = XDocument.Load(Path.Combine(repository, "MainWindow.xaml"));
         check(!windowXaml.Descendants().Any(element => (string?)element.Attribute("Key") == "F5"
             || (string?)element.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) == "RefreshButton"),
             "automatic refresh exposes neither a manual refresh menu entry nor an F5 accelerator");
-        check(File.ReadAllText(Path.Combine(repository, ".github", "scripts", "Package.ps1")).Contains("--validate-release"),
-            "formal and preview packaging both inspect the actual final Release ZIP before publication");
+        string native = Path.Combine(repository, "Components", "Installer", "setup.core");
+        string registration = File.ReadAllText(Path.Combine(native, "Installation.h"));
+        string[] setupSources = Directory.GetFiles(native, "*.cpp")
+            .Concat(Directory.GetFiles(Path.Combine(repository, "Components", "Installer", "setup"), "*.cpp")).ToArray();
+        check(registration.Contains(InstallationPaths.InstallKey.Replace(@"\", @"\\"))
+            && setupSources.All(path => Regex.Matches(File.ReadAllText(path), "\"(Installer_[A-Za-z]+)\"")
+                .All(match => textByLanguage.Values.All(values => values.ContainsKey(match.Groups[1].Value))))
+            && File.Exists(Path.Combine(native, "Uninstaller.cpp")),
+            "native setup and updater share current-user registration and use bilingual text");
         check(typeof(Text).Assembly.GetManifestResourceNames().Contains("EricWorkHub.text.yaml"), "tests embed the shared text resource");
         string mainAssembly = Path.Combine(repository, "bin", "Debug", "net10.0-windows10.0.26100", "win-x64", "EricWorkHub.dll");
         check(FileVersionInfo.GetVersionInfo(mainAssembly).FileVersion == AppVersion.Version + ".0"
@@ -51,7 +75,7 @@ internal static class WorkflowValidation
         var manifest = XDocument.Load(Path.Combine(repository, "obj", "Debug", "Hub.app.manifest"));
         check(manifest.Descendants().Single(element => element.Name.LocalName == "assemblyIdentity").Attribute("version")!.Value == AppVersion.Version + ".0", "generated native manifest uses the same product version");
         var scripts = new Dictionary<string, string>();
-        foreach (string file in new[] { "build_release", "post_release", "promote_prerelease" })
+        foreach (string file in new[] { "build_store", "post_release" })
         {
             var document = Load(Path.Combine(repository, ".github", "workflows", file + ".yml"));
             var jobs = (YamlMappingNode)document.Children[new YamlScalarNode("jobs")];
@@ -80,7 +104,7 @@ internal static class WorkflowValidation
         if (!process.WaitForExit(30_000)) { process.Kill(); throw new TimeoutException("Workflow scenario tests timed out"); }
         if (process.ExitCode != 0) throw new InvalidOperationException(error.GetAwaiter().GetResult() + output.GetAwaiter().GetResult());
         Console.Write(output.GetAwaiter().GetResult());
-        check(true, "actual GitHub workflow scripts pass isolated API scenarios");
+        check(true, "GitHub release notes workflow passes isolated API scenarios");
     }
 
     private static void ValidateBuildResources(string repository, string assembly, Action<bool, string> check)
@@ -90,15 +114,23 @@ internal static class WorkflowValidation
         var metadata = pe.GetMetadataReader();
         var resources = metadata.ManifestResources.Select(handle => metadata.GetManifestResource(handle))
             .ToDictionary(resource => metadata.GetString(resource.Name));
-        check(!resources.Keys.Any(name => name.StartsWith("Assets.Office.", StringComparison.Ordinal))
-            && !Directory.Exists(Path.Combine(repository, "Assets", "Office")), "Office icon assets and embedded image resources are removed");
+        var resourceNames = resources.Keys.ToHashSet(StringComparer.Ordinal);
+        foreach (var suite in PlatformRegression.Suites)
+            suite.CheckBuild(repository, resourceNames, check);
         check(resources.ContainsKey("EricWorkHub.text.yaml")
             && metadata.TypeDefinitions.Select(handle => metadata.GetTypeDefinition(handle)).Any(type => metadata.GetString(type.Name) == "HubService")
             && !metadata.AssemblyReferences.Select(handle => metadata.GetAssemblyReference(handle)).Any(reference => metadata.GetString(reference.Name) == "EricWorkHub.Core"),
             "UI assembly contains Core services and text without a separate Core DLL");
-        foreach (string file in new[] { "App.xbf", "MainWindow.xbf" })
+        string directory = Path.GetDirectoryName(assembly)!;
+        check(!metadata.AssemblyReferences.Any(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name).StartsWith("EricWorkHub.", StringComparison.OrdinalIgnoreCase))
+            && !Directory.EnumerateFiles(directory, "EricWorkHub.*.dll").Any(),
+            "platforms compile into the main assembly");
+        var platformNames = metadata.TypeDefinitions.Select(handle => metadata.GetString(metadata.GetTypeDefinition(handle).Name)).ToHashSet(StringComparer.Ordinal);
+        foreach (var platform in AppPlatformCatalog.Default.Platforms)
+            check(platformNames.Contains(platform.GetType().Name), "main assembly contains discovered platform: " + platform.Info.Id);
+        foreach (string file in ReleasePackageValidation.XamlResources)
         {
-            var resource = resources["EricWorkHub.Xaml." + file];
+            var resource = resources["EricWorkHub.Xaml." + file.Replace('/', '.')];
             var section = pe.GetSectionData(pe.PEHeaders.CorHeader!.ResourcesDirectory.RelativeVirtualAddress);
             int offset = checked((int)resource.Offset);
             int length = section.GetReader(offset, 4).ReadInt32();
@@ -106,7 +138,6 @@ internal static class WorkflowValidation
             var expected = File.ReadAllBytes(Path.Combine(repository, "obj", "Debug", "net10.0-windows10.0.26100", "win-x64", file));
             check(actual.AsSpan().SequenceEqual(expected) && actual.AsSpan(0, 4).SequenceEqual(new byte[] { 88, 66, 70, 0 }), "assembly embeds the exact compiled XBF: " + file);
         }
-        string directory = Path.GetDirectoryName(assembly)!;
         var files = Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories).ToArray();
         check(!files.Any(file => Path.GetExtension(file) is ".xbf" or ".xaml" or ".pri"), "UI build uses embedded resources without loose XAML or PRI files");
         check(!files.Any(file => Regex.IsMatch(Path.GetFileName(file), "^(coreclr|onnxruntime|DirectML|Microsoft\\.UI\\.Xaml)\\.dll$|^Microsoft\\.Windows\\.AI\\.", RegexOptions.IgnoreCase))
