@@ -26,20 +26,28 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Check for the no-publish marker
         id: marker
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $notes = Get-Content -LiteralPath .releasenote.md -Raw -Encoding utf8
           $tagMessage = ''
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            $tagType = git cat-file -t $env:GITHUB_REF
-            if ($LASTEXITCODE -ne 0) { throw 'Could not resolve the release tag.' }
-            if ($tagType -eq 'tag') {
-              $tagMessage = (git for-each-ref --format='%(contents)' -- $env:GITHUB_REF) -join "`n"
-              if ($LASTEXITCODE -ne 0) { throw 'Could not read the release tag annotation.' }
+            $endpoint = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY/git"
+            $tagName = [uri]::EscapeDataString($env:GITHUB_REF_NAME)
+            $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+            $tagRef = Invoke-RestMethod -Uri "$endpoint/ref/tags/$tagName" -Headers $headers
+            $target = $tagRef.object
+            if ($target.type -eq 'tag' -and $target.sha -match '^[a-f0-9]{40}$') {
+              $annotation = Invoke-RestMethod -Uri "$endpoint/tags/$($target.sha)" -Headers $headers
+              $tagMessage = $annotation.message
+              $target = $annotation.object
+            }
+            if ($target.type -ne 'commit' -or $target.sha -cne $env:GITHUB_SHA) {
+              throw 'The remote tag does not point to the commit that triggered this workflow.'
             }
           }
           if ($notes -imatch '\[no-publish\]' -or $tagMessage -imatch '\[no-publish\]') {

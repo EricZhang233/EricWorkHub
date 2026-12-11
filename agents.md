@@ -22,6 +22,12 @@
 ### 二、发布说明与规范来源
 
 - 实际发布说明为根目录 `.releasenote.md`，格式以母法 `releasenoteguide.md` 为准。
+- 本项目的 `.releasenote.md` 最后一行必须原样写入以下内容。
+
+  ```markdown
+  应用已在Microsoft Store上架，[商店链接](https://apps.microsoft.com/detail/9N7L931G375F)
+  ```
+
 - 本仓库不保存发布说明规范的正文副本。
 - 面向用户的发布说明只描述最终行为；开发中的尝试、临时方案和诊断细节不作为发布条目。
 
@@ -70,7 +76,7 @@
 ### 六、验证与构建
 
 - Debug：`dotnet build EricWorkHub.csproj -c Debug`，应用文件保存在默认 `bin\Debug` 目录下。
-- Microsoft Store 打包使用 `.github/scripts/PackageStore.ps1`。GitHub Actions 可手动触发 `build_store.yml`，生成供 Partner Center 提交的 x64 MSIX。
+- Microsoft Store 打包使用 `.github/scripts/PackageStore.ps1`。GitHub Actions 可手动触发 `build_store.yml`，生成供 Partner Center 提交的 x64 MSIX。[维护者打包与发布说明](docs/store-packaging.md)
 - 测试：根目录 `dotnet test`；样本与日志压力数据放在 `%TEMP%\eric\ericworkhub\tests` 的隔离目录，不打开真实 Office 文档。打包暂存与静态验收临时文件也使用系统临时目录，结束后清理。
 - 平台专属测试和诊断放在 `Test/AppPlatform/<平台名>/`，目录名与 `Components/AppPlatform/` 下的平台源码文件名对应。测试入口自动发现已编译的套件，移除对应平台源码后也不编译该套件。共享契约测试使用隔离样本。
 - 旧版安装定义和更新助手源码位于 `Components/Installer/`。
