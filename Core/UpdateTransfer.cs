@@ -1,5 +1,6 @@
 using Microsoft.Win32.SafeHandles;
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Runtime.InteropServices;
@@ -30,6 +31,20 @@ internal static class UpdateTransfer
     internal static bool ValidPackage(Uri url, Version version, long size, string digest) =>
         size > 0 && size <= SizeLimit && ValidDigest(digest) && url.IsAbsoluteUri
         && string.Equals(url.AbsoluteUri, InstallerUri(version).AbsoluteUri, StringComparison.Ordinal);
+
+    internal static void ValidateInstaller(FileStream file, Version version, long size, string digest)
+    {
+        file.Position = 0;
+        if (file.Length != size || file.ReadByte() != 'M' || file.ReadByte() != 'Z')
+            throw new InvalidDataException("Invalid installer size or executable header");
+        file.Position = 0;
+        using var hash = SHA256.Create();
+        if (!Matches(hash.ComputeHash(file), digest)) throw new InvalidDataException("Update SHA-256 mismatch");
+        var metadata = FileVersionInfo.GetVersionInfo(file.Name);
+        if (metadata.ProductName != "EricWorkHub" || metadata.FileDescription != "EricWorkHub Setup"
+            || metadata.ProductVersion != version.ToString() || metadata.FileVersion != version + ".0")
+            throw new InvalidDataException("Invalid EricWorkHub Setup identity");
+    }
 
     internal static async Task DownloadAsync(HttpClient client, Uri url, Version version, long size, string digest,
         Stream destination, Action<double> progress, CancellationToken token)

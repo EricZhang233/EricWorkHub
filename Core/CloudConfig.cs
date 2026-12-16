@@ -17,7 +17,6 @@ internal sealed class CloudConfig
     };
     private readonly HttpClient _client;
     private readonly string _directory;
-    private readonly string _stateDirectory;
     private readonly SemaphoreSlim _fetch = new(1);
     private readonly object _readGate = new();
     private readonly Lazy<HashSet<string>> _read;
@@ -25,11 +24,10 @@ internal sealed class CloudConfig
     private DateTimeOffset _attemptedAt;
     private DateTimeOffset? _fetchedAt;
 
-    internal CloudConfig(HttpClient? client = null, string? directory = null, string? stateDirectory = null)
+    internal CloudConfig(HttpClient? client = null, string? directory = null)
     {
         _client = client ?? DefaultClient;
         _directory = directory ?? Path.Combine(ConfigService.SystemCachePath, "cloud");
-        _stateDirectory = stateDirectory ?? directory ?? Path.Combine(ConfigService.LocalStatePath, "cloud");
         _read = new(LoadRead);
     }
 
@@ -105,7 +103,7 @@ internal sealed class CloudConfig
                 var ids = LoadRead();
                 ids.UnionWith(_read.Value);
                 ids.Add(id);
-                WriteFile(_stateDirectory, "announcements.read", string.Join('\n', ids.Order(StringComparer.OrdinalIgnoreCase)));
+                WriteFile(_directory, "announcements.read", string.Join('\n', ids.Order(StringComparer.OrdinalIgnoreCase)));
                 _read.Value.UnionWith(ids);
                 return true;
             }
@@ -119,7 +117,7 @@ internal sealed class CloudConfig
 
     private HashSet<string> LoadRead()
     {
-        string path = Path.Combine(_stateDirectory, "announcements.read");
+        string path = Path.Combine(_directory, "announcements.read");
         try
         {
             if (File.Exists(path) && new FileInfo(path).Length <= Limit)

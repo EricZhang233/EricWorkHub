@@ -13,10 +13,14 @@ internal static class InstallOperationPolicy
         _ => false
     };
 
-    internal static string SetupArguments(InstallOperation operation) => operation switch
+    internal static string SetupArguments(InstallOperation operation, string directory, string digest)
     {
-        InstallOperation.Upgrade => "--quiet --update",
-        InstallOperation.Reinstall => "--quiet --reinstall",
-        _ => throw new ArgumentOutOfRangeException(nameof(operation))
-    };
+        string action = operation switch
+        {
+            InstallOperation.Upgrade => "--update",
+            InstallOperation.Reinstall => "--repair",
+            _ => throw new ArgumentOutOfRangeException(nameof(operation))
+        };
+        return $"--quiet {action} --in-use close --directory \"{directory}\" --sha256 {digest}";
+    }
 }

@@ -8,7 +8,7 @@ internal static class WindowsRecentLinks
 {
     public static IEnumerable<(string Target, DateTimeOffset RecordedAt)> Read(AppSettings settings, CancellationToken token, string? directory = null)
     {
-        directory ??= DesktopFolders.GetPath(Environment.SpecialFolder.Recent);
+        directory ??= Environment.GetFolderPath(Environment.SpecialFolder.Recent);
         if (!SourcePath.Exists(directory, true)) yield break;
         var cutoff = DateTimeOffset.UtcNow.AddDays(-settings.CacheMaxAgeDays);
         var options = new EnumerationOptions { IgnoreInaccessible = false, RecurseSubdirectories = false, AttributesToSkip = FileAttributes.ReparsePoint };

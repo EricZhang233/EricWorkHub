@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 Push-Location $root
 try {
-    foreach ($script in Get-ChildItem -LiteralPath (Join-Path $root '.github'), (Join-Path $root 'Test') -Recurse -File | Where-Object Extension -in '.ps1', '.psm1') {
+    foreach ($script in Get-ChildItem -LiteralPath (Join-Path $root '.github'), (Join-Path $root 'Test'), (Join-Path $root 'installer') -Recurse -File | Where-Object Extension -in '.ps1', '.psm1') {
         $tokens = $null
         $syntaxErrors = $null
         [void][Management.Automation.Language.Parser]::ParseFile($script.FullName, [ref]$tokens, [ref]$syntaxErrors)

@@ -1,5 +1,4 @@
 using Microsoft.Win32;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -28,23 +27,14 @@ internal static class GitHubCredentials
             if (replaceOnly != null && Token != replaceOnly) return false;
             try
             {
-                if (Distribution.IsStoreBuild)
-                {
-                    var settings = ConfigService.PackageSettings;
-                    if (value.Length == 0) settings.Remove(ValueName);
-                    else settings[ValueName] = Convert.ToBase64String(Protect(value));
-                }
-                else
-                {
-                    using var key = Registry.CurrentUser.CreateSubKey(ConfigService.RegistryPath);
-                    if (value.Length == 0) key.DeleteValue(ValueName, false);
-                    else key.SetValue(ValueName, Protect(value), RegistryValueKind.Binary);
-                }
+                using var key = Registry.CurrentUser.CreateSubKey(ConfigService.RegistryPath);
+                if (value.Length == 0) key.DeleteValue(ValueName, false);
+                else key.SetValue(ValueName, Protect(value), RegistryValueKind.Binary);
                 _token = value;
                 LogService.Write("Config", value.Length == 0 ? "GitHub token cleared" : "GitHub token saved");
                 return true;
             }
-            catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException or COMException or System.Security.SecurityException)
+            catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
             {
                 LogService.Write("Config", "GitHub token save failed", ex, level: LogService.LogLevel.Warn);
                 return false;
@@ -56,13 +46,10 @@ internal static class GitHubCredentials
     {
         try
         {
-            if (Distribution.IsStoreBuild)
-                return ConfigService.PackageSettings.TryGetValue(ValueName, out object? value) && value is string encoded
-                    ? Unprotect(Convert.FromBase64String(encoded)) : "";
             using var key = Registry.CurrentUser.OpenSubKey(ConfigService.RegistryPath);
             return key?.GetValue(ValueName) is byte[] blob ? Unprotect(blob) : "";
         }
-        catch (Exception ex) when (ex is CryptographicException or FormatException or IOException or UnauthorizedAccessException or COMException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             LogService.Write("Config", "Stored GitHub token unavailable", ex, level: LogService.LogLevel.Warn);
             return "";

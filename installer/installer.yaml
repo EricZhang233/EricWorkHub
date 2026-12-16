@@ -1,0 +1,33 @@
+productName: EricWorkHub
+productId: EricWorkHub
+mainExecutable: EricWorkHub.exe
+publisher: EricSoft
+version:
+  file: ../Version.cs
+architecture: x64
+minimumWindowsBuild: 26100
+defaultInstallSubdirectory: '{UserPrograms}\{publisher}\{productName}'
+installDirectoryName: '{productName}'
+tempSubdirectory: '{publisher}\{productName}'
+icon: ../ico.ico
+allowExtract: false
+allowSameVersion: false
+allowDowngrade: false
+uninstallerName: Uninstall.exe
+defaultKeepData: false
+dataLocations:
+  - type: registry
+    path: 'HKCU\Software\{publisher}\{productName}'
+requiredPayloadFiles:
+  - EricWorkHub.dll
+  - YamlDotNet.dll
+  - Microsoft.WindowsAppRuntime.Bootstrap.dll
+excludedPayloadPatterns:
+  - '*.pdb'
+  - '*.log'
+  - '*.bak'
+  - '*.xbf'
+  - '*.xaml'
+  - '*.pri'
+  - '*.json'
+  - EricWorkHub.Update.exe

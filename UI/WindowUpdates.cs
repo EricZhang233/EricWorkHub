@@ -30,11 +30,6 @@ public sealed partial class MainWindow
 
     private async Task CheckForUpdatesAsync(bool manual)
     {
-        if (Distribution.IsStoreBuild)
-        {
-            if (manual) RenderOperation(await _operations.OpenStorePageAsync());
-            return;
-        }
         if (manual && _checkingUpdate) return;
         if (manual && !UpdateService.IsInstalled())
         {

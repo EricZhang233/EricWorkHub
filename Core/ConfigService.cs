@@ -1,8 +1,5 @@
 using Microsoft.Win32;
-using System.Runtime.InteropServices;
 using System.Text.Json;
-using Windows.Foundation.Collections;
-using Windows.Storage;
 
 namespace EricWorkHub;
 
@@ -22,12 +19,8 @@ internal static class ConfigService
     private sealed record StoredPreferences(DocumentOpeningMode DocumentOpening = DocumentOpeningMode.SelectedPlatform);
 
     internal static string? CachePathOverride { get; set; }
-    private static string DesktopDataPath => Path.Combine(Path.GetTempPath(), "eric", "ericworkhub");
-    public static string SystemCachePath => CachePathOverride ?? (Distribution.IsStoreBuild ? ApplicationData.Current.LocalCacheFolder.Path : DesktopDataPath);
-    internal static string LocalStatePath => CachePathOverride ?? (Distribution.IsStoreBuild ? ApplicationData.Current.LocalFolder.Path : DesktopDataPath);
-    internal static string TemporaryPath => CachePathOverride ?? (Distribution.IsStoreBuild ? ApplicationData.Current.TemporaryFolder.Path : DesktopDataPath);
-    internal static string LogFailurePath => Path.Combine(Distribution.IsStoreBuild ? TemporaryPath : Path.GetTempPath(), "ericworkhub-log-error.txt");
-    internal static IPropertySet PackageSettings => ApplicationData.Current.LocalSettings.Values;
+    public static string SystemCachePath => CachePathOverride ?? InstallationPaths.CacheDirectory;
+    internal static string LogFailurePath => Path.Combine(InstallationPaths.CacheDirectory, "log-error.txt");
     public static AppSettings Settings { get; } = new();
     public static DocumentOpeningMode DocumentOpening { get; private set; }
     private static bool _initialized;
@@ -38,18 +31,10 @@ internal static class ConfigService
         _initialized = true;
         try
         {
-            if (Distribution.IsStoreBuild)
-            {
-                PackageSettings.TryGetValue(PreferencesValue, out object? value);
-                DocumentOpening = ReadDocumentOpening(value as string);
-            }
-            else
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(RegistryPath);
-                DocumentOpening = ReadDocumentOpening(key?.GetValue(PreferencesValue) as string);
-            }
+            using var key = Registry.CurrentUser.OpenSubKey(RegistryPath);
+            DocumentOpening = ReadDocumentOpening(key?.GetValue(PreferencesValue) as string);
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or COMException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             LogService.Write("Config", "Document opening preference unavailable; default applied", ex, level: LogService.LogLevel.Warn);
         }
@@ -68,17 +53,13 @@ internal static class ConfigService
         try
         {
             string value = JsonSerializer.Serialize(new StoredPreferences(mode));
-            if (Distribution.IsStoreBuild) PackageSettings[PreferencesValue] = value;
-            else
-            {
-                using var key = Registry.CurrentUser.CreateSubKey(RegistryPath);
-                key.SetValue(PreferencesValue, value);
-            }
+            using var key = Registry.CurrentUser.CreateSubKey(RegistryPath);
+            key.SetValue(PreferencesValue, value);
             DocumentOpening = mode;
             LogService.Write("Config", $"Document opening preference saved mode={mode}");
             return true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or COMException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             LogService.Write("Config", "Document opening preference save failed", ex, level: LogService.LogLevel.Warn);
             return false;

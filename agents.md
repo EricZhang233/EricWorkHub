@@ -14,7 +14,7 @@
 | 第 6 条 | 本项目豁免 | 不要求 CLI、-help、skill 或将全部说明内置到 CLI；此豁免由所有者明确授权 |
 | 第 7 条 | 全量适用 | 产品业务和各平台适配均编入主程序集，UI 只处理界面。各平台的实现及模型转换位于 `Components/AppPlatform/` 下各自的源码文件，宿主通过 `IAppPlatform` 调用 |
 | 第 8 条 | 全量适用 | `Core/text.cs` 提供统一查找。通用文案放在根目录内嵌的 `text.yaml`，平台专属文案放在各自源码的 `Text` 区域，以 YAML 集中定义并通过平台接口提供 |
-| build-flow.md 与发布模板 | 单一商店发布通道 | Debug 输出应用文件。正式发行包为 Microsoft Store 的 x64 MSIX |
+| build-flow.md 与发布模板 | 采用 EricSoftInstaller 打包 | `installer/build.ps1` 使用锁定的 ESI 提交构建 Setup EXE。GitHub Actions 在发布匹配版本的 `v` 标签后构建并附加安装包 |
 | EGL 的独立测试流程 | 采用 | 仓库根目录 dotnet test 为唯一测试入口；普通 build/run 不自动运行测试 |
 
 其余母法通用条目正常接入。EGL 的其它私有制度不会因为“参照 EGL”而自动成为本项目约定。变更适用范围须有所有者明确的新裁定，不另建或复制母法副本。
@@ -22,12 +22,6 @@
 ### 二、发布说明与规范来源
 
 - 实际发布说明为根目录 `.releasenote.md`，格式以母法 `releasenoteguide.md` 为准。
-- 本项目的 `.releasenote.md` 最后一行必须原样写入以下内容。
-
-  ```markdown
-  应用已在Microsoft Store上架，[商店链接](https://apps.microsoft.com/detail/9N7L931G375F)
-  ```
-
 - 本仓库不保存发布说明规范的正文副本。
 - 面向用户的发布说明只描述最终行为；开发中的尝试、临时方案和诊断细节不作为发布条目。
 
@@ -46,7 +40,7 @@
 - 最近文档的信息行显示时间、主应用和文档类型。云文档按扩展名使用本机注册的文件类型图标。ArtCraft 本地记录优先匹配 Windows 最近项目时间，其次显示文件修改时间。未匹配 Windows 时间的记录沿用上游顺序。
 - MsOffice 管理器优先唤醒当前用户的 Office 安装／维护窗口，其次打开已验证的微软修复程序，缺少修复程序时联网获取最新图形安装器。管理入口放在分段上。不得将任意同名 setup.exe 或会话 0 的 Office 常驻服务当成安装窗口。
 - ArtCraft 适配器读取上游安装记录及 Windows 安装注册。应用简介仅来自官方目录，联网安装时填充私有缓存，已安装应用在缓存缺失时后台获取。缓存不可用时先显示应用名。ArtCraft 管理入口优先启动已安装的 Launcher，缺少时下载当前 Windows 架构的官方 MSI 到私有缓存，校验后静默安装。安装完成后再次唤起才打开 Launcher。
-- 安装器使用固定私有缓存 `%TEMP%\eric\ericworkhub\office-setup\OfficeSetup.exe`，重新下载并校验后覆盖同一文件；不使用随机版本目录、编号文件名或多份保留策略。
+- 安装器使用固定私有缓存 `%TEMP%\EricSoft\EricWorkHub\office-setup\OfficeSetup.exe`，重新下载并校验后覆盖同一文件；不使用随机版本目录、编号文件名或多份保留策略。
 - 最新安装器固定为微软企业版 64 位产品化图形安装包，语言随当前 Windows 界面语言，不读取已安装 Office 来选择版本；不使用裸部署引导器，不添加 CLI 参数或部署 XML。Office 修改／修复程序通过系统提权启动，安装产品与许可证处理交给微软流程。
 - Office 及侧栏应用图标从本机 EXE 或系统 AppsFolder 注册项读取，不内嵌第三方应用图标；缺失时显示通用图标，保留本软件自身内嵌图标。
 - 应用与文档列表按稳定标识增量更新，复用项目和图标、保留滚动位置，关闭刷新时的容器过渡动画。
@@ -68,19 +62,18 @@
 - `Components/AppPlatform/MsOffice.cs` 和 `Components/AppPlatform/ArtCraft.cs` 是独立的源码平台。新增平台在该目录实现 `IAppPlatform` 并提供无参数构造函数，宿主从主程序集发现实现。平台可以有独立的应用、最近记录和管理器，应用标识在所有平台间唯一。移除平台文件后重新构建，宿主随已编译的平台增减分段。
 - 应用探测规则、来源标识和启动目标的优先级由各平台源码决定。宿主接收应用标识、显示信息和有序的启动目标。
 - 版本唯一来源为根目录 `Version.cs`；标题栏、程序集与发布包名均应从该来源取得。
-- 独立安装版的小型窗口布局保存在 `HKCU\Software\EricSoft\EricWorkHub`。日志和缓存使用 `%TEMP%\eric\ericworkhub`。Microsoft Store 版使用 Windows 提供的包设置、本地数据、缓存和临时目录，并从默认设置开始。
+- 小型窗口布局保存在 `HKCU\Software\EricSoft\EricWorkHub`。日志和缓存使用 `%TEMP%\EricSoft\EricWorkHub`。
 - 新功能、模块与改动接入现有日志服务；不主动将完整文档网址、查询令牌或文档内容写入日志。
-- 安装版登记在当前用户，首次安装可更改默认目录 `%LOCALAPPDATA%\Programs\EricSoft\EricWorkHub`，升级沿用登记目录。卸载在确认后按安装清单移除文件，并允许保留当前用户设置。
 - Release 将更新助手内嵌到主程序集，运行更新时才释放到系统缓存。应用内更新仅面向已注册的安装版。助手在原用户会话中下载并验证同一个发布安装包，严格匹配正式发布、版本、地址、长度与 SHA-256，经应用确认退出后再静默安装。
+- ESI 使用 `EricWorkHub` 作为当前用户安装标识。默认目录为 `%LOCALAPPDATA%\Programs\EricSoft\EricWorkHub`。更新助手指定登记目录和 SHA-256，升级使用 `--update`，同版本重装使用 `--repair`。
 
 ### 六、验证与构建
 
 - Debug：`dotnet build EricWorkHub.csproj -c Debug`，应用文件保存在默认 `bin\Debug` 目录下。
-- Microsoft Store 打包使用 `.github/scripts/PackageStore.ps1`。GitHub Actions 可手动触发 `build_store.yml`，生成供 Partner Center 提交的 x64 MSIX。[维护者打包与发布说明](docs/store-packaging.md)
-- 测试：根目录 `dotnet test`；样本与日志压力数据放在 `%TEMP%\eric\ericworkhub\tests` 的隔离目录，不打开真实 Office 文档。打包暂存与静态验收临时文件也使用系统临时目录，结束后清理。
+- 运行 `pwsh.exe -NoProfile -File .\installer\build.ps1 -DestinationDirectory .\artifacts -VerifyRecovery` 可构建安装包。产物名为 `EricWorkHub_Setup_<版本>.exe`，应用配置位于 `installer/installer.yaml`。
+- 测试：根目录 `dotnet test`；样本与日志压力数据放在 `%TEMP%\EricSoft\EricWorkHub\tests` 的隔离目录，不打开真实 Office 文档。构建验收的临时文件也使用系统临时目录，结束后清理。
 - 平台专属测试和诊断放在 `Test/AppPlatform/<平台名>/`，目录名与 `Components/AppPlatform/` 下的平台源码文件名对应。测试入口自动发现已编译的套件，移除对应平台源码后也不编译该套件。共享契约测试使用隔离样本。
-- 旧版安装定义和更新助手源码位于 `Components/Installer/`。
-- Microsoft Store 版内嵌 XBF，随包附带 .NET 运行库，并通过包清单声明 Windows App SDK 的框架依赖。
+- 更新助手源码位于 `Components/Installer/`。
+- 应用内嵌 XBF，使用共享 .NET 10 和 Windows App SDK 运行库。
 - 测试成功不自动提交、推送或发布。推送前单独完成测试，内容变化后重新测试，失败时停止后续推送。
-- 手动发布带 `v` 前缀标签的 GitHub Release 时，`post_release.yml` 将对应提交的 `.releasenote.md` 同步为发布正文。
 - 本次会话已停止实机自动化；如继续验证，优先使用隔离样本、代码与微软资料核对，不恢复已停止的实机操作。

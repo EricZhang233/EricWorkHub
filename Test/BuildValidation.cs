@@ -7,11 +7,12 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
-using YamlDotNet.RepresentationModel;
 using EricWorkHub;
 
-internal static class WorkflowValidation
+internal static class BuildValidation
 {
+    internal static readonly string[] XamlResources = ["App.xbf", "MainWindow.xbf", "UI/NotificationCenterControl.xbf", "UI/SettingsFlyoutControl.xbf", "UI/UpdateHistoryOverlayControl.xbf", "UI/AnnouncementFlyoutControl.xbf"];
+
     public static void Run(string repository, Action<bool, string> check)
     {
         var files = Directory.EnumerateFiles(repository, "*", SearchOption.AllDirectories)
@@ -58,15 +59,6 @@ internal static class WorkflowValidation
         check(!windowXaml.Descendants().Any(element => (string?)element.Attribute("Key") == "F5"
             || (string?)element.Attribute(XName.Get("Name", "http://schemas.microsoft.com/winfx/2006/xaml")) == "RefreshButton"),
             "automatic refresh exposes neither a manual refresh menu entry nor an F5 accelerator");
-        string native = Path.Combine(repository, "Components", "Installer", "setup.core");
-        string registration = File.ReadAllText(Path.Combine(native, "Installation.h"));
-        string[] setupSources = Directory.GetFiles(native, "*.cpp")
-            .Concat(Directory.GetFiles(Path.Combine(repository, "Components", "Installer", "setup"), "*.cpp")).ToArray();
-        check(registration.Contains(InstallationPaths.InstallKey.Replace(@"\", @"\\"))
-            && setupSources.All(path => Regex.Matches(File.ReadAllText(path), "\"(Installer_[A-Za-z]+)\"")
-                .All(match => textByLanguage.Values.All(values => values.ContainsKey(match.Groups[1].Value))))
-            && File.Exists(Path.Combine(native, "Uninstaller.cpp")),
-            "native setup and updater share current-user registration and use bilingual text");
         check(typeof(Text).Assembly.GetManifestResourceNames().Contains("EricWorkHub.text.yaml"), "tests embed the shared text resource");
         string mainAssembly = Path.Combine(repository, "bin", "Debug", "net10.0-windows10.0.26100", "win-x64", "EricWorkHub.dll");
         check(FileVersionInfo.GetVersionInfo(mainAssembly).FileVersion == AppVersion.Version + ".0"
@@ -74,37 +66,6 @@ internal static class WorkflowValidation
         ValidateBuildResources(repository, mainAssembly, check);
         var manifest = XDocument.Load(Path.Combine(repository, "obj", "Debug", "Hub.app.manifest"));
         check(manifest.Descendants().Single(element => element.Name.LocalName == "assemblyIdentity").Attribute("version")!.Value == AppVersion.Version + ".0", "generated native manifest uses the same product version");
-        var scripts = new Dictionary<string, string>();
-        foreach (string file in new[] { "build_store", "post_release" })
-        {
-            var document = Load(Path.Combine(repository, ".github", "workflows", file + ".yml"));
-            var jobs = (YamlMappingNode)document.Children[new YamlScalarNode("jobs")];
-            foreach (var (jobKey, jobNode) in jobs.Children)
-            {
-                var job = (YamlMappingNode)jobNode;
-                if (!job.Children.TryGetValue(new YamlScalarNode("steps"), out var stepsNode)) continue;
-                foreach (YamlMappingNode step in (YamlSequenceNode)stepsNode)
-                {
-                    if (step.Children.TryGetValue(new YamlScalarNode("uses"), out var action))
-                        check(Regex.IsMatch(action.ToString(), "@[0-9a-f]{40}$"), $"workflow action is pinned: {action}");
-                    if (step.Children.TryGetValue(new YamlScalarNode("with"), out var with)
-                        && ((YamlMappingNode)with).Children.TryGetValue(new YamlScalarNode("script"), out var script))
-                        scripts[jobKey.ToString()] = script.ToString();
-                }
-            }
-            check(!File.ReadAllText(Path.Combine(repository, ".github", "workflows", file + ".yml")).Contains("EricGameLauncher"), "workflow identity is adapted: " + file);
-        }
-        var start = new ProcessStartInfo("node", Path.Combine(repository, "Test", "WorkflowScenarios.cjs"))
-        { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("Node could not start");
-        process.StandardInput.Write(JsonSerializer.Serialize(scripts));
-        process.StandardInput.Close();
-        var output = process.StandardOutput.ReadToEndAsync();
-        var error = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(30_000)) { process.Kill(); throw new TimeoutException("Workflow scenario tests timed out"); }
-        if (process.ExitCode != 0) throw new InvalidOperationException(error.GetAwaiter().GetResult() + output.GetAwaiter().GetResult());
-        Console.Write(output.GetAwaiter().GetResult());
-        check(true, "GitHub release notes workflow passes isolated API scenarios");
     }
 
     private static void ValidateBuildResources(string repository, string assembly, Action<bool, string> check)
@@ -128,7 +89,7 @@ internal static class WorkflowValidation
         var platformNames = metadata.TypeDefinitions.Select(handle => metadata.GetString(metadata.GetTypeDefinition(handle).Name)).ToHashSet(StringComparer.Ordinal);
         foreach (var platform in AppPlatformCatalog.Default.Platforms)
             check(platformNames.Contains(platform.GetType().Name), "main assembly contains discovered platform: " + platform.Info.Id);
-        foreach (string file in ReleasePackageValidation.XamlResources)
+        foreach (string file in XamlResources)
         {
             var resource = resources["EricWorkHub.Xaml." + file.Replace('/', '.')];
             var section = pe.GetSectionData(pe.PEHeaders.CorHeader!.ResourcesDirectory.RelativeVirtualAddress);
@@ -146,11 +107,4 @@ internal static class WorkflowValidation
         check(!graph.RootElement.GetProperty("libraries").EnumerateObject().Any(package => Regex.IsMatch(package.Name, "^Microsoft\\.WindowsAppSDK(?:\\.(?:AI|ML|Widgets|DWrite))?/")), "dependency graph excludes the umbrella SDK and unused modules");
     }
 
-    private static YamlMappingNode Load(string path)
-    {
-        var yaml = new YamlStream();
-        using var reader = File.OpenText(path);
-        yaml.Load(reader);
-        return (YamlMappingNode)yaml.Documents.Single().RootNode;
-    }
 }

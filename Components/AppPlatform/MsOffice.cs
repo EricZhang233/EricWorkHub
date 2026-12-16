@@ -241,7 +241,7 @@ internal sealed record OfficeAppDefinition(string Key, string Name, string[] Exe
 internal static class AppCatalog
 {
     public static readonly string[] OfficeVersions = ["16.0", "15.0", "14.0"];
-    private static string Local(params string[] parts) => Path.Combine([DesktopFolders.GetPath(Environment.SpecialFolder.LocalApplicationData), .. parts]);
+    private static string Local(params string[] parts) => Path.Combine([Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), .. parts]);
     private static string SystemFile(string name) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), name);
     private static string WordPadPath(Environment.SpecialFolder folder) => Path.Combine(Environment.GetFolderPath(folder), "Windows NT", "Accessories", "wordpad.exe");
     public static readonly OfficeAppDefinition[] Definitions =
@@ -390,7 +390,7 @@ internal static class MsOfficeRecent
             });
         foreach (var folder in new[] { Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData })
         {
-            string folderPath = DesktopFolders.GetPath(folder);
+            string folderPath = Environment.GetFolderPath(folder);
             if (folderPath.Length == 0) continue;
             string directory = Path.Combine(folderPath, "Microsoft", "Office", "Recent");
             yield return new("cache:" + directory, Text.T("SourceCache"),
@@ -604,7 +604,7 @@ internal static class JumpListReader
         var ids = AppCatalog.Definitions.ToDictionary(app => app.Key, _ => new HashSet<string>(StringComparer.Ordinal));
         foreach (var folder in new[] { Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu })
         {
-            string root = DesktopFolders.GetPath(folder);
+            string root = Environment.GetFolderPath(folder);
             if (!Directory.Exists(root)) continue;
             try
             {
@@ -751,7 +751,7 @@ internal static class JumpListReader
 
 internal sealed class EdgeHistoryReader
 {
-    public static string DefaultUserDataPath => Path.Combine(DesktopFolders.GetPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Edge", "User Data");
+    public static string DefaultUserDataPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Edge", "User Data");
     private readonly string _userDataPath;
     private readonly Dictionary<string, CachedHistory> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, BusyRetry> _busy = new(StringComparer.OrdinalIgnoreCase);
@@ -1031,7 +1031,7 @@ internal sealed class OfficeManagerService
         _start = start ?? LaunchService.Start;
         _runInstaller = runInstaller ?? (start == null ? RunInteractiveInstallerAsync : (info, token) => Task.Run(() => start(info), token));
         _maintenance = maintenance ?? OfficeMaintenance.FindCommand;
-        _directory = directory ?? Path.Combine(ConfigService.TemporaryPath, "office-setup");
+        _directory = directory ?? Path.Combine(ConfigService.SystemCachePath, "office-setup");
     }
 
     public Task<OfficeSetupProcess?> FindRunningAsync(CancellationToken token) => Task.Run(_findProcess, token);
@@ -1076,23 +1076,8 @@ internal sealed class OfficeManagerService
         if (await Task.Run(_maintenance, token) is { } maintenance)
         {
             if (await FindRunningAsync(token) is { } runningMaintenance) return new(runningMaintenance);
-            if (Distribution.IsStoreBuild)
-            {
-                await Task.Run(() => _start(new("ms-settings:appsfeatures") { UseShellExecute = true }), token);
-                LogService.Write("OfficeManager", "Windows installed apps settings opened for Office maintenance");
-            }
-            else
-            {
-                await Task.Run(() => _start(maintenance), token);
-                LogService.Write("OfficeManager", "Official maintenance interface requested");
-            }
-            return new();
-        }
-        if (Distribution.IsStoreBuild)
-        {
-            await Task.Run(() => _start(new("https://support.microsoft.com/en-us/office/lifecycle/officeinstall/download-install-or-reinstall-microsoft-365-or-office-2024-on-a-pc-or-mac")
-            { UseShellExecute = true }), token);
-            LogService.Write("OfficeManager", "Official Office installation guide opened");
+            await Task.Run(() => _start(maintenance), token);
+            LogService.Write("OfficeManager", "Official maintenance interface requested");
             return new();
         }
         string partial = Path.Combine(_directory, "OfficeSetup.exe.part");

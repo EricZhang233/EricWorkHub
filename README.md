@@ -5,10 +5,6 @@
 <p><strong>启动办公和创作应用，集中查看最近文档</strong></p>
 
 <p>
-<a href="https://apps.microsoft.com/detail/9N7L931G375F"><img width="180" alt="从 Microsoft Store 获取 EricWorkHub" src="https://get.microsoft.com/images/zh-cn%20dark.svg" /></a>
-</p>
-
-<p>
 <a href="https://github.com/EricZhang233/EricWorkHub/releases/latest"><img alt="最新版本" src="https://img.shields.io/github/v/release/EricZhang233/EricWorkHub?label=version&amp;color=512BD4" /></a>
 <a href="https://github.com/EricZhang233/EricWorkHub/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/EricZhang233/EricWorkHub?label=stars&amp;color=E3B341" /></a>
 <a href="https://www.microsoft.com/windows"><img alt="Windows 11 24H2 及以上 x64" src="https://img.shields.io/badge/Windows-11%2024H2%2B%20x64-0078D4" /></a>
@@ -43,11 +39,23 @@
 
 ## 快速开始
 
-1. 在 [Microsoft Store 获取 EricWorkHub](https://apps.microsoft.com/detail/9N7L931G375F)。系统需要 Windows 11 24H2（Build 26100）及以上，架构为 x64。
-2. 从开始菜单打开 EricWorkHub，在左侧选择 **MsOffice** 或 **ArtCraft**。列表会显示本机已安装且可启动的应用。再次单击当前标签，或右键标签，可打开对应的管理入口。
+1. 在 Windows 11 24H2（Build 26100）及以上 x64 系统上，使用 .NET 10 SDK 运行 `dotnet build EricWorkHub.csproj -c Debug`。应用运行还需要 Windows App SDK 1.8 运行时。
+2. 从生成目录启动 `EricWorkHub.exe`，在左侧选择 **MsOffice** 或 **ArtCraft**。列表会显示本机已安装且可启动的应用。再次单击当前标签，或右键标签，可打开对应的管理入口。
 3. 在右侧打开最近文档。应用会在前台自动刷新列表，切回窗口时也会刷新。
 
-Office 和 ArtCraft 相关功能依赖本机安装的相应应用。商店负责安装和更新。「更多 → 检查更新」可打开 EricWorkHub 的商品页。
+Office 和 ArtCraft 相关功能依赖本机安装的相应应用。
+
+## 构建安装包
+
+安装包使用 EricSoftInstaller 构建。需要 Git、PowerShell 7.3 或以上版本、.NET 10 SDK、Visual Studio C++ x64 构建工具和 Windows SDK。[EricSoftInstaller 项目](https://github.com/EricZhang233/EricSoftInstaller)
+
+在仓库根目录运行以下命令以构建安装包。
+
+```powershell
+pwsh.exe -NoProfile -File .\installer\build.ps1 -DestinationDirectory .\artifacts -VerifyRecovery
+```
+
+脚本在系统临时目录构建 Release 并拉取锁定版本的 ESI，输出 `artifacts\EricWorkHub_Setup_<版本>.exe`。版本来自 `Version.cs`。如需签名，传入 `-SignCertificateThumbprint` 交给 ESI 签名。安装后的应用使用共享的 .NET 10 和 Windows App SDK 1.8 运行时。
 
 <a name="recent"></a>
 
@@ -66,16 +74,16 @@ Office 和 ArtCraft 相关功能依赖本机安装的相应应用。商店负责
 
 ## 设置与隐私
 
-「更多 → 设置」可调整文档打开方式，也可打开缓存文件夹。窗口设置、公告已读状态、缓存和日志保存在当前 Windows 用户的应用数据中。界面随 Windows 语言显示简体中文或英文。
+「更多 → 设置」可调整文档打开方式，也可打开缓存文件夹。窗口设置保存在当前用户的注册表中，公告已读状态、缓存和日志保存在本机临时目录。界面随 Windows 语言显示简体中文或英文。
 
-近期记录在本机处理，应用不含遥测或广告追踪。可通过「更多 → 隐私/权限」查看说明。[在线隐私政策](https://ericzhang233.github.io/EricWorkHub/)
+近期记录在本机处理，应用不含遥测或广告追踪。可通过「更多 → 隐私/权限」查看说明。[隐私政策](PRIVACY.md)
 
 <a name="feedback"></a>
 
 ## 更新与反馈
 
-标题栏铃铛提供公告，有未读公告时会变红。「更多 → 更新历史」显示已发布版本的更新说明。展开「更多」底部的项目卡片，可打开 Microsoft Store、GitHub 项目主页或问题反馈入口。[GitHub 更新日志](https://github.com/EricZhang233/EricWorkHub/releases) · [提交问题反馈](https://github.com/EricZhang233/EricWorkHub/issues/new)
+标题栏铃铛提供公告，有未读公告时会变红。「更多 → 更新历史」显示已发布版本的更新说明。应用内更新需要已登记的安装和可用的正式安装包。展开「更多」底部的项目卡片，可打开 GitHub 项目主页或问题反馈入口。[GitHub 更新日志](https://github.com/EricZhang233/EricWorkHub/releases) · [提交问题反馈](https://github.com/EricZhang233/EricWorkHub/issues/new)
 
 ## 许可证
 
-EricWorkHub 采用 GPL-3.0 许可证，由 EricZhang233 开发。[许可证](LICENSE) · [开发者主页](https://github.com/EricZhang233)
+EricWorkHub 由 EricSoft 开发，采用 GPL-3.0 许可证。[许可证](LICENSE) · [GitHub 联系方式](https://github.com/EricZhang233)

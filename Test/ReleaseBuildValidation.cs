@@ -1,30 +1,21 @@
 using EricWorkHub;
 using System.Diagnostics;
-using System.IO.Compression;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text;
 using System.Text.Json;
 
-internal static class ReleasePackageValidation
+internal static class ReleaseBuildValidation
 {
     internal static readonly byte[] BundleMarker = Convert.FromHexString("8B1202B96A612038727B930214D7A03213F5B9E6EFAE3318EE3B2DCE24B36AAE");
-    internal static readonly string[] XamlResources = ["App.xbf", "MainWindow.xbf", "UI/NotificationCenterControl.xbf", "UI/SettingsFlyoutControl.xbf", "UI/UpdateHistoryOverlayControl.xbf", "UI/AnnouncementFlyoutControl.xbf"];
 
-    public static void Validate(string archivePath, string repository)
+    public static void Validate(string repository)
     {
-        using var archive = ZipFile.OpenRead(archivePath);
+        string buildDirectory = Path.Combine(repository, "bin", "Release", "net10.0-windows10.0.26100", "win-x64");
+        string intermediateDirectory = Path.Combine(repository, "obj", "Release", "net10.0-windows10.0.26100", "win-x64");
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in archive.Entries.Where(entry => !entry.FullName.EndsWith('/')))
-        {
-            if (entry.Length <= 0 || entry.Length > 128 * 1024 * 1024 || files.Count > 256
-                || entry.FullName.Contains('/') || entry.FullName.Contains('\\') || entry.FullName.Contains(':')) throw new InvalidDataException("Invalid release entry: " + entry.FullName);
-            using var stream = entry.Open();
-            using var output = new MemoryStream();
-            stream.CopyTo(output);
-            if (output.Length != entry.Length) throw new InvalidDataException("Truncated release entry: " + entry.FullName);
-            files.Add(entry.FullName, output.ToArray());
-        }
+        foreach (string path in Directory.EnumerateFiles(buildDirectory))
+            files.Add(Path.GetFileName(path), File.ReadAllBytes(path));
         var main = files["EricWorkHub.dll"];
         using var pe = new PEReader(new MemoryStream(main));
         var metadata = pe.GetMetadataReader();
@@ -46,11 +37,11 @@ internal static class ReleasePackageValidation
             int size = section.GetReader(offset, 4).ReadInt32();
             return section.GetContent(offset + 4, size).ToArray();
         }
-        foreach (string name in XamlResources)
+        foreach (string name in BuildValidation.XamlResources)
         {
             byte[] resource = Resource("EricWorkHub.Xaml." + name.Replace('/', '.'));
             if (resource.Length < 16 || !resource.AsSpan(0, 4).SequenceEqual(new byte[] { 88, 66, 70, 0 })) throw new InvalidDataException("Invalid embedded XBF: " + name);
-            byte[] compiled = File.ReadAllBytes(Path.Combine(repository, "obj", "Release", "net10.0-windows10.0.26100", "win-x64", name));
+            byte[] compiled = File.ReadAllBytes(Path.Combine(intermediateDirectory, name));
             if (!resource.AsSpan().SequenceEqual(compiled)) throw new InvalidDataException("Release XBF differs from compiled XAML: " + name);
         }
         byte[] text = Resource("EricWorkHub.text.yaml");
@@ -104,7 +95,7 @@ internal static class ReleasePackageValidation
             VerifyWorkerStarts(updateWorker);
         }
         finally { Directory.Delete(directory, true); }
-        Console.WriteLine("PASS installer payload: embedded XBF, text, host configuration, update worker, versions and dependencies");
+        Console.WriteLine("PASS Release build: embedded XBF, text, host configuration, update worker, versions and dependencies");
     }
 
     private static void VerifyWorkerStarts(byte[] worker)

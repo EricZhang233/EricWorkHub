@@ -5,7 +5,7 @@
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.dll"/>
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.ApplicationModel.DynamicDependency.Projection.dll"/>
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Projection.dll"/>
-    <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.AppLifecycle.Projection.dll" Condition="'$(HubStoreBuild)' != 'true'"/>
+    <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.AppLifecycle.Projection.dll"/>
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.AppNotifications.Builder.Projection.dll"/>
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.AppNotifications.Projection.dll"/>
     <_UnusedWindowsAppSdkFile Include="Microsoft.Windows.BadgeNotifications.Projection.dll"/>
@@ -30,7 +30,7 @@
     </ItemGroup>
   </Target>
   <Target Name="EmbedUpdateWorker" BeforeTargets="AssignTargetPaths"
-          Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub' And '$(HubStoreBuild)' != 'true' And '$(DesignTimeBuild)' != 'true'">
+          Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub' And '$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>
       <_UpdateWorkerAudit Condition="'$(NuGetAudit)' == 'false'">false</_UpdateWorkerAudit>
       <_UpdateWorkerAudit Condition="'$(_UpdateWorkerAudit)' == ''">true</_UpdateWorkerAudit>
@@ -48,13 +48,13 @@
       <EmbeddedResource Include="@(_BuiltUpdateWorker)" LogicalName="EricWorkHub.Update.exe" WithCulture="false"/>
     </ItemGroup>
   </Target>
-  <Target Name="PrepareEmbeddedHostConfiguration" BeforeTargets="GenerateBuildDependencyFile;GenerateBuildRuntimeConfigurationFiles" Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub' And '$(HubStoreBuild)' != 'true'">
+  <Target Name="PrepareEmbeddedHostConfiguration" BeforeTargets="GenerateBuildDependencyFile;GenerateBuildRuntimeConfigurationFiles" Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub'">
     <PropertyGroup>
       <ProjectDepsFilePath>$(IntermediateOutputPath)$(AssemblyName).deps.json</ProjectDepsFilePath>
       <ProjectRuntimeConfigFilePath>$(IntermediateOutputPath)$(AssemblyName).runtimeconfig.json</ProjectRuntimeConfigFilePath>
     </PropertyGroup>
   </Target>
-  <Target Name="EmbedHostConfiguration" AfterTargets="Build" DependsOnTargets="PrepareEmbeddedHostConfiguration" Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub' And '$(HubStoreBuild)' != 'true'">
+  <Target Name="EmbedHostConfiguration" AfterTargets="Build" DependsOnTargets="PrepareEmbeddedHostConfiguration" Condition="'$(Configuration)' == 'Release' And '$(AssemblyName)' == 'EricWorkHub'">
     <ItemGroup>
       <_HostConfigurationBundle Include="$(IntermediateOutputPath)apphost.exe" RelativePath="$(AssemblyName).exe"/>
       <_HostConfigurationBundle Include="$(ProjectDepsFilePath)" RelativePath="$(AssemblyName).deps.json"/>

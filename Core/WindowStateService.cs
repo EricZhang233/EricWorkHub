@@ -1,6 +1,5 @@
 using Microsoft.Win32;
 using System.Globalization;
-using System.Text.Json;
 
 namespace EricWorkHub;
 
@@ -24,15 +23,10 @@ internal sealed class WindowStateTracker(WindowState state)
 internal static class WindowStateService
 {
     internal const double DefaultColumnWidth = 220;
-    private const string PackageValue = "WindowState";
     public static WindowState Load(WindowBounds fallback, IReadOnlyList<WindowBounds> displays)
     {
         try
         {
-            if (Distribution.IsStoreBuild)
-                return ConfigService.PackageSettings.TryGetValue(PackageValue, out object? value) && value is string json
-                    && JsonSerializer.Deserialize<WindowState>(json) is { Bounds: { Width: > 0, Height: > 0 } } state
-                    ? state : new(fallback, DefaultColumnWidth);
             using var key = Registry.CurrentUser.OpenSubKey(ConfigService.RegistryPath);
             var saved = new WindowBounds(Convert.ToInt32(key?.GetValue("WindowX", fallback.X) ?? fallback.X),
                 Convert.ToInt32(key?.GetValue("WindowY", fallback.Y) ?? fallback.Y),
@@ -55,11 +49,6 @@ internal static class WindowStateService
     {
         try
         {
-            if (Distribution.IsStoreBuild)
-            {
-                ConfigService.PackageSettings[PackageValue] = JsonSerializer.Serialize(state);
-                return;
-            }
             using var key = Registry.CurrentUser.CreateSubKey(ConfigService.RegistryPath);
             key.SetValue("LeftColumnWidth", state.ColumnWidth.ToString(CultureInfo.InvariantCulture));
             key.SetValue("WindowMaximized", state.Maximized ? 1 : 0);

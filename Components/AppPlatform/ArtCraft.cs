@@ -17,11 +17,11 @@ internal sealed class ArtCraft : IAppPlatform
     private static readonly string DescriptionCacheDirectory = Path.Combine(CacheDirectory, "descriptions");
     private static readonly CraftInstallation Installation = new(WriteLog);
     private static readonly CraftDescriptions Descriptions = new(DescriptionCacheDirectory, WriteLog);
-    private static readonly CraftManagerService Manager = new(Path.Combine(ConfigService.TemporaryPath, "craft", "setup"), AppVersion.Version,
+    private static readonly CraftManagerService Manager = new(Path.Combine(ConfigService.SystemCachePath, "craft", "setup"), AppVersion.Version,
         Installation.FindLauncher, WriteLog, prepareDescriptions: token => Descriptions.PrepareAsync(token, force: true));
 
     private static readonly IArtCraftRecentDocuments DefaultRecentDocuments =
-        new CraftRecentDocuments(DesktopFolders.GetPath(Environment.SpecialFolder.ApplicationData), Environment.GetEnvironmentVariable);
+        new CraftRecentDocuments(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Environment.GetEnvironmentVariable);
     private readonly IArtCraftRecentDocuments _recentDocuments;
     private readonly string? _windowsRecentDirectory;
 
@@ -183,7 +183,7 @@ internal sealed class CraftInstallation(Action<string, Exception?> log)
 
     private const string Uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
     private const string AppPaths = @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\";
-    private static readonly string Local = DesktopFolders.GetPath(Environment.SpecialFolder.LocalApplicationData);
+    private static readonly string Local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     private static readonly string[] UserRoots = [Path.Combine(Local, "Programs")];
     private static readonly string[] MachineRoots = new[] { Environment.GetEnvironmentVariable("ProgramW6432"),
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) }
@@ -535,12 +535,6 @@ internal sealed class CraftManagerService(string directory, string clientVersion
         try
         {
             if (await TryOpenLauncherAsync(token)) return ArtCraftManagerResult.Opened;
-            if (Distribution.IsStoreBuild)
-            {
-                await Task.Run(() => _start(new($"https://github.com/{Repository}") { UseShellExecute = true }), token);
-                log("Official ArtCraft Launcher page opened", null);
-                return ArtCraftManagerResult.Opened;
-            }
             Directory.CreateDirectory(directory);
             using var lease = OpenLease();
             if (lease == null) return ArtCraftManagerResult.Busy;

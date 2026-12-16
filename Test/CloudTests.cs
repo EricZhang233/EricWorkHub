@@ -38,7 +38,6 @@ internal static class CloudTests
             "announcement snapshots apply visibility, dates, language fallback, multiline bodies and position");
 
         string directory = Path.Combine(fixture, "cloud");
-        string stateDirectory = Path.Combine(fixture, "cloud-state");
         using var fake = new ResponseHandler(request =>
         {
             if (request.RequestUri?.AbsoluteUri != CloudConfig.Url || request.Headers.Authorization != null)
@@ -46,7 +45,7 @@ internal static class CloudTests
             return new(HttpStatusCode.OK) { Content = new StringContent(yaml) };
         });
         using var client = new HttpClient(fake);
-        var config = new CloudConfig(client, directory, stateDirectory);
+        var config = new CloudConfig(client, directory);
         var online = await config.RefreshAsync(default);
         var current = new Version(1, 0, 0);
         var package = new UpdatePackage(new Version(2, 0, 0), new Uri("https://example.org"), 1, "");
@@ -58,15 +57,16 @@ internal static class CloudTests
         check(!config.IsRead("news") && config.MarkRead("news"), "opening an announcement records it as read");
 
         using var offlineClient = new HttpClient(new ResponseHandler(_ => new(HttpStatusCode.ServiceUnavailable)));
-        var offlineConfig = new CloudConfig(offlineClient, directory, stateDirectory);
+        var offlineConfig = new CloudConfig(offlineClient, directory);
         var offline = await offlineConfig.RefreshAsync(default);
         check(offline.HasData && offline.FetchedAt == null && offline.Announcements.Count == 3
             && !offline.RequiresUpdate(current, package) && offlineConfig.IsRead("NEWS"),
             "offline announcements and read markers survive restart without enforcing a cached required update");
         File.Delete(Path.Combine(directory, "config.yaml"));
-        var afterCacheClear = new CloudConfig(offlineClient, directory, stateDirectory);
-        check(afterCacheClear.IsRead("NEWS") && !(await afterCacheClear.RefreshAsync(default)).HasData,
-            "clearing the announcement cache preserves read markers stored in app state");
+        File.Delete(Path.Combine(directory, "announcements.read"));
+        var afterCacheClear = new CloudConfig(offlineClient, directory);
+        check(!afterCacheClear.IsRead("NEWS") && !(await afterCacheClear.RefreshAsync(default)).HasData,
+            "clearing the announcement cache also clears its read markers");
 
         const string sample = "ghp_syntheticFixtureOnly";
         byte[] encrypted = GitHubCredentials.Protect(sample);

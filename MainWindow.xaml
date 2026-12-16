@@ -66,7 +66,6 @@
                                         </Grid>
                                     </ControlTemplate>
                                 </MenuFlyoutSubItem.Template>
-                                <MenuFlyoutItem Text="Microsoft Store" Click="StorePage_Click"/>
                                 <MenuFlyoutItem Text="{x:Bind local:Text.T('Project')}" Click="ProjectLink_Click"/>
                                 <MenuFlyoutItem Text="{x:Bind local:Text.T('NewIssue')}" Click="NewIssue_Click"/>
                             </MenuFlyoutSubItem>

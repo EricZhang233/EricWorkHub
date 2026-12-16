@@ -12,7 +12,6 @@
     <Compile Include="$(HubRoot)Core/InstallationPaths.cs" Link="InstallationPaths.cs" />
     <Compile Include="$(HubRoot)Core/InstallOperation.cs" Link="InstallOperation.cs" />
     <Compile Include="$(HubRoot)Core/UpdateTransfer.cs" Link="UpdateTransfer.cs" />
-    <Reference Include="System.IO.Compression" />
     <Reference Include="System.Net.Http" />
   </ItemGroup>
 </Project>

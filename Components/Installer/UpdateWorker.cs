@@ -4,10 +4,8 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using System.IO.Pipes;
 using System.Net.Http;
-using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -26,7 +24,7 @@ internal static class UpdateWorker
             || !UpdateTransfer.ValidDigest(args[5]) || size <= 0 || size > UpdateTransfer.SizeLimit)
             return 1;
         string digest = args[5];
-        string stage = Path.Combine(Path.GetTempPath(), "eric", "ericworkhub", "update", id.ToString("N"));
+        string stage = Path.Combine(InstallationPaths.CacheDirectory, "update", id.ToString("N"));
         if (!string.Equals(Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd(Path.DirectorySeparatorChar),
             Path.GetFullPath(stage), StringComparison.OrdinalIgnoreCase)
             || File.GetAttributes(stage).HasFlag(FileAttributes.ReparsePoint))
@@ -67,7 +65,7 @@ internal static class UpdateWorker
                     gate = InstallationPaths.OpenUpdateGate(out bool created);
                     if (!created) throw new IOException("Another installation is in progress");
                     using var package = new FileStream(installer, FileMode.Open, FileAccess.Read, FileShare.Read);
-                    ValidateInstaller(package, installer, version, size, digest);
+                    UpdateTransfer.ValidateInstaller(package, version, size, digest);
                     writer.WriteLine("READY");
                     if (!await control.ConfigureAwait(false)) return 4;
                     operation.Token.ThrowIfCancellationRequested();
@@ -81,7 +79,8 @@ internal static class UpdateWorker
                     var current = InstallationPaths.Find(installed.Application);
                     if (current == null || current.Id != installed.Id || !InstallOperationPolicy.CanApply(action, current.Version, version))
                         throw new InvalidDataException("The registered installation changed");
-                    using var setup = Process.Start(new ProcessStartInfo(installer, InstallOperationPolicy.SetupArguments(action))
+                    string setupArguments = InstallOperationPolicy.SetupArguments(action, current.Directory, digest);
+                    using var setup = Process.Start(new ProcessStartInfo(installer, setupArguments)
                     {
                         WorkingDirectory = stage,
                         UseShellExecute = false,
@@ -145,26 +144,11 @@ internal static class UpdateWorker
         return false;
     }
 
-    private static void ValidateInstaller(FileStream package, string path, Version version, long size, string digest)
-    {
-        var metadata = FileVersionInfo.GetVersionInfo(path);
-        if (package.Length != size || package.ReadByte() != 'M' || package.ReadByte() != 'Z'
-            || metadata.ProductName != "EricWorkHub" || metadata.FileVersion != version + ".0")
-            throw new InvalidDataException("Invalid installer identity");
-        package.Position = 0;
-        using var hash = SHA256.Create();
-        if (!UpdateTransfer.Matches(hash.ComputeHash(package), digest)) throw new InvalidDataException("Update SHA-256 mismatch");
-        package.Position = 0;
-        using var archive = new ZipArchive(package, ZipArchiveMode.Read, leaveOpen: true);
-        if (archive.GetEntry("EricWorkHub.exe") == null || archive.GetEntry("EricWorkHub.dll") == null)
-            throw new InvalidDataException("The installer does not contain EricWorkHub");
-    }
-
     private static void Log(string message)
     {
         try
         {
-            string directory = Path.Combine(Path.GetTempPath(), "eric", "ericworkhub", "log");
+            string directory = Path.Combine(InstallationPaths.CacheDirectory, "log");
             Directory.CreateDirectory(directory);
             File.AppendAllText(Path.Combine(directory, $"updater-{Process.GetCurrentProcess().Id}.log"),
                 $"[{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss.fff}Z Updater/INFO] | {message}{Environment.NewLine}");

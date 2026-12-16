@@ -45,7 +45,6 @@ internal sealed class UpdateService
 
     internal static bool IsInstalled()
     {
-        if (Distribution.IsStoreBuild) return false;
         try
         {
             return InstallationPaths.Find(Environment.ProcessPath)?.Version == CurrentVersion

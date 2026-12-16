@@ -52,8 +52,6 @@ internal sealed class OperationService
         () => new(releases ? ProjectUrl + "/releases" : ProjectUrl) { UseShellExecute = true }, "OpenWebFailed");
     public Task<string?> OpenNewIssueAsync() => OpenAsync("new-issue",
         () => new(ProjectUrl + "/issues/new") { UseShellExecute = true }, "OpenWebFailed");
-    public Task<string?> OpenStorePageAsync() => OpenAsync("store-page",
-        () => new("ms-windows-store://pdp/?ProductId=9N7L931G375F") { UseShellExecute = true }, "OpenStorePageFailed");
     public Task<string?> OpenCacheAsync() => OpenAsync("cache", () =>
     {
         string directory = ConfigService.SystemCachePath;

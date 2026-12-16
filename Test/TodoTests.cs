@@ -168,10 +168,10 @@ internal static class TodoTests
         using (var reopened = new SingleInstance(identity)) check(reopened.IsPrimary, "primary shutdown releases the instance scope for a clean restart");
 
         var bundle = BundleFixture();
-        check(ReleasePackageValidation.ReadBundle(bundle).Count == 2, "release validation reads the actual .NET bundle header and embedded configuration entries");
+        check(ReleaseBuildValidation.ReadBundle(bundle).Count == 2, "release validation reads the actual .NET bundle header and embedded configuration entries");
         foreach (byte[] invalid in new[] { new byte[64], bundle[..1000], CorruptBundle(bundle) })
         {
-            try { ReleasePackageValidation.ReadBundle(invalid); throw new Exception("Invalid bundle was accepted"); }
+            try { ReleaseBuildValidation.ReadBundle(invalid); throw new Exception("Invalid bundle was accepted"); }
             catch (InvalidDataException) { check(true, "release validation rejects absent, truncated or out-of-range embedded host configuration"); }
         }
     }
@@ -189,7 +189,7 @@ internal static class TodoTests
         using var writer = new BinaryWriter(stream, Encoding.UTF8, true);
         stream.Position = 248;
         writer.Write(4096L);
-        writer.Write(ReleasePackageValidation.BundleMarker);
+        writer.Write(ReleaseBuildValidation.BundleMarker);
         stream.Position = 512; writer.Write(Encoding.UTF8.GetBytes("{\"libraries\":{}}"));
         stream.Position = 768; writer.Write(Encoding.UTF8.GetBytes("{\"runtimeOptions\":{}}"));
         stream.Position = 4096;

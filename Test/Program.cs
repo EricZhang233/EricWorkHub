@@ -26,14 +26,20 @@ foreach (var suite in PlatformRegression.Suites)
     await diagnostic;
     return;
 }
-if (args is ["--validate-release", var installer, var releaseRepository])
+if (args is ["--validate-release-build", var releaseRepository])
 {
-    SetupPackageValidation.Validate(installer, releaseRepository);
-    ReleasePackageValidation.Validate(installer, releaseRepository);
+    ReleaseBuildValidation.Validate(releaseRepository);
+    return;
+}
+if (args is ["--validate-esi-installer", var setupPath, var setupDigest])
+{
+    using var setup = File.OpenRead(setupPath);
+    UpdateTransfer.ValidateInstaller(setup, Version.Parse(AppVersion.Version), setup.Length, setupDigest);
+    Console.WriteLine("PASS update worker accepts the built ESI installer and verified SHA-256");
     return;
 }
 
-string testCache = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "eric", "ericworkhub", "tests"));
+string testCache = Path.GetFullPath(Path.Combine(InstallationPaths.CacheDirectory, "tests"));
 string root = Path.Combine(testCache, "EricWorkHub.Tests." + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);
 ConfigService.CachePathOverride = root;
@@ -178,11 +184,10 @@ try
         if (!info.UseShellExecute) throw new InvalidOperationException("Expected a shell link");
         projectLinks.Add(info.FileName);
     });
-    Check(await projectOpener.OpenStorePageAsync() == null && await projectOpener.OpenProjectAsync(false) == null
+    Check(await projectOpener.OpenProjectAsync(false) == null
         && await projectOpener.OpenNewIssueAsync() == null && projectLinks.SequenceEqual([
-            "ms-windows-store://pdp/?ProductId=9N7L931G375F",
             "https://github.com/EricZhang233/EricWorkHub",
-            "https://github.com/EricZhang233/EricWorkHub/issues/new"]), "Project submenu routes open the expected Store and GitHub pages");
+            "https://github.com/EricZhang233/EricWorkHub/issues/new"]), "Project submenu routes open the expected GitHub pages");
     Check(await brokenOpener.OpenDocumentAsync(coreDocument with { Location = Path.Combine(root, "deleted.docx") }) == Text.T("MissingDocument"), "Core reports missing documents without invoking the shell");
     var expected = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
     Check(DocumentLocation.Identity(@"C:\Docs\A.docx") == DocumentLocation.Identity("file:///C:/docs/a.docx"), "file URI and Windows path share an identity");
@@ -262,15 +267,14 @@ try
     while (repository != null && !File.Exists(Path.Combine(repository, "EricWorkHub.csproj"))) repository = Path.GetDirectoryName(repository);
     if (repository != null)
     {
-        WorkflowValidation.Run(repository, Check);
-        string logSource = File.ReadAllText(Path.Combine(repository, "Core", "LogService.cs")).Replace("\r\n", "\n").Trim()
-            .Replace("ConfigService.LogFailurePath", "Path.Combine(Path.GetTempPath(), \"ericworkhub-log-error.txt\")", StringComparison.Ordinal);
-        Check(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(logSource))) == "33EEC098572DC775B083E422B6E0FFF2FF49F570573704F1AC8214B0AF4690DA", "logger matches the pinned EGL source contract in standalone CI");
+        BuildValidation.Run(repository, Check);
+        string logSource = File.ReadAllText(Path.Combine(repository, "Core", "LogService.cs")).Replace("\r\n", "\n").Trim();
+        Check(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(logSource))) == "F302E84634B813539D2A1E9D6CE3A2D5361209934AD2F6DB790CEBC44E31FBA0", "logger matches the pinned EGL source contract in standalone CI");
         string egl = Path.Combine(repository, "..", "EricGameLauncher", "Core");
         if (File.Exists(Path.Combine(egl, "LogService.cs")))
         {
-            string Normalize(string value) => value.Replace("EricGameLauncher", "EricWorkHub").Replace("ericgamelauncher-log-error", "ericworkhub-log-error").Replace("\r\n", "\n").Trim();
-            Check(Normalize(File.ReadAllText(Path.Combine(egl, "LogService.cs"))) == logSource, "logger matches EricGameLauncher after adapting application identity and the failure log path");
+            string Normalize(string value) => value.Replace("EricGameLauncher", "EricWorkHub").Replace("\r\n", "\n").Trim();
+            Check(Normalize(File.ReadAllText(Path.Combine(egl, "LogService.cs"))) == logSource, "logger matches EricGameLauncher after adapting application identity");
             Check(Normalize(File.ReadAllText(Path.Combine(egl, "SensitiveText.cs"))) == Normalize(File.ReadAllText(Path.Combine(repository, "Core", "SensitiveText.cs"))), "redaction matches EricGameLauncher exactly");
         }
     }

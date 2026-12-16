@@ -1,6 +1,8 @@
 <Project>
   <PropertyGroup>
     <HubRoot>$(MSBuildThisFileDirectory)</HubRoot>
+    <Company>EricSoft</Company>
+    <Authors>EricSoft</Authors>
     <HubVersionSource>$([System.IO.File]::ReadAllText('$(HubRoot)Version.cs'))</HubVersionSource>
     <Version>$([System.Text.RegularExpressions.Regex]::Match($(HubVersionSource), `Version\s*=\s*"([^"]+)"`).Groups[1].Value)</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>

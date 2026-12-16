@@ -28,14 +28,6 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);Test\**;Core\**;Components\**;artifacts\**</DefaultItemExcludes>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(HubStoreBuild)' == 'true'">
-    <DefineConstants>$(DefineConstants);ERICWORKHUB_STORE</DefineConstants>
-    <SelfContained>true</SelfContained>
-    <WindowsAppSdkBootstrapInitialize>false</WindowsAppSdkBootstrapInitialize>
-    <WindowsAppSdkDeploymentManagerInitialize>false</WindowsAppSdkDeploymentManagerInitialize>
-    <WindowsAppSdkUndockedRegFreeWinRTInitialize>false</WindowsAppSdkUndockedRegFreeWinRTInitialize>
-  </PropertyGroup>
-
   <Target Name="SyncManifestVersion" BeforeTargets="PrepareForBuild">
     <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(ApplicationManifest)'))"/>
     <Copy SourceFiles="app.manifest" DestinationFiles="$(ApplicationManifest)"/>
@@ -47,7 +39,7 @@
     <Compile Include="Components/AppPlatform/**/*.cs" Exclude="Components/AppPlatform/**/bin/**;Components/AppPlatform/**/obj/**"/>
     <PackageReference Include="YamlDotNet" Version="18.1.0"/>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.251222000" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="1.8.260101001" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="1.8.260101001" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.14" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.14" />
   </ItemGroup>

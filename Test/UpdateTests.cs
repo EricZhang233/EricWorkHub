@@ -73,9 +73,11 @@ internal static class UpdateTests
             && !InstallOperationPolicy.CanApply(InstallOperation.Reinstall, installed, newer)
             && !InstallOperationPolicy.CanApply(InstallOperation.Reinstall, installed, older),
             "both the application and update worker reject downgrades and cross-version reinstalls");
-        check(InstallOperationPolicy.SetupArguments(InstallOperation.Reinstall) == "--quiet --reinstall"
-            && InstallOperationPolicy.SetupArguments(InstallOperation.Upgrade) == "--quiet --update",
-            "update worker uses the native setup modes for same-version reinstall and upgrade");
+        const string directory = @"C:\Apps\Eric Work Hub";
+        string setupOptions = $"--in-use close --directory \"{directory}\" --sha256 {digest}";
+        check(InstallOperationPolicy.SetupArguments(InstallOperation.Reinstall, directory, digest) == $"--quiet --repair {setupOptions}"
+            && InstallOperationPolicy.SetupArguments(InstallOperation.Upgrade, directory, digest) == $"--quiet --update {setupOptions}",
+            "update worker passes the registered directory and verified digest to ESI repair and upgrade");
         await updates.GetHistoryAsync(false, default);
         check(handler.Requests.Count == 1, "update history reuses the release catalog");
         await updates.GetHistoryAsync(true, default);

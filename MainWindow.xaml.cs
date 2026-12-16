@@ -158,7 +158,6 @@ public sealed partial class MainWindow : Window
     {
         if (sender is TextBlock text) text.Text = Text.T("Author");
     }
-    private async void StorePage_Click(object sender, RoutedEventArgs e) => RenderOperation(await _operations.OpenStorePageAsync());
     private async void ProjectLink_Click(object sender, RoutedEventArgs e) => RenderOperation(await _operations.OpenProjectAsync(false));
     private async void NewIssue_Click(object sender, RoutedEventArgs e) => RenderOperation(await _operations.OpenNewIssueAsync());
     private async void ReleasesLink_Click(object sender, RoutedEventArgs e) => RenderOperation(await _operations.OpenProjectAsync(true));
@@ -186,14 +185,14 @@ public sealed partial class MainWindow : Window
                         {
                             new TextBlock
                             {
-                                Text = Text.T(Distribution.IsStoreBuild ? "StorePrivacyContent" : "PrivacyContent"),
+                                Text = Text.T("PrivacyContent"),
                                 TextWrapping = TextWrapping.Wrap,
                                 IsTextSelectionEnabled = true
                             },
                             new HyperlinkButton
                             {
                                 Content = Text.T("PrivacyPolicyLink"),
-                                NavigateUri = new Uri("https://ericzhang233.github.io/EricWorkHub/"),
+                                NavigateUri = new Uri("https://github.com/EricZhang233/EricWorkHub/blob/main/PRIVACY.md"),
                                 Padding = new Thickness(0)
                             }
                         }

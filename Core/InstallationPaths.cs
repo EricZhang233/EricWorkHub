@@ -17,8 +17,9 @@ internal sealed class InstalledRelease(string directory, string id, Version vers
 internal static class InstallationPaths
 {
     internal const string RegistryRoot = @"Software\EricSoft\EricWorkHub";
-    internal const string InstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\EricSoft.EricWorkHub";
+    internal const string InstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\EricWorkHub";
     internal const string UpdateKey = RegistryRoot + @"\Update";
+    internal static string CacheDirectory => Path.Combine(Path.GetTempPath(), "EricSoft", "EricWorkHub");
 
     internal static string OwnerSid
     {
