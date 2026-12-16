@@ -39,9 +39,10 @@
 
 ## 快速开始
 
-1. 在 Windows 11 24H2（Build 26100）及以上 x64 系统上，使用 .NET 10 SDK 运行 `dotnet build EricWorkHub.csproj -c Debug`。应用运行还需要 Windows App SDK 1.8 运行时。
-2. 从生成目录启动 `EricWorkHub.exe`，在左侧选择 **MsOffice** 或 **ArtCraft**。列表会显示本机已安装且可启动的应用。再次单击当前标签，或右键标签，可打开对应的管理入口。
-3. 在右侧打开最近文档。应用会在前台自动刷新列表，切回窗口时也会刷新。
+1. 在 Windows 11 24H2（Build 26100）及以上 x64 系统上，安装 x64 .NET 10 和 Windows App SDK 1.8 运行时。
+2. 从发布页下载并运行 `EricWorkHub_Setup_<版本>.exe`。发布页暂时没有安装包时，可从源码[构建安装包](#构建安装包)。 [GitHub Releases](https://github.com/EricZhang233/EricWorkHub/releases)
+3. 从开始菜单启动 EricWorkHub，在左侧选择 **MsOffice** 或 **ArtCraft**。列表会显示本机已安装且可启动的应用。再次单击当前标签，或右键标签，可打开对应的管理入口。
+4. 在右侧打开最近文档。应用会在前台自动刷新列表，切回窗口时也会刷新。
 
 Office 和 ArtCraft 相关功能依赖本机安装的相应应用。
 
@@ -52,10 +53,10 @@ Office 和 ArtCraft 相关功能依赖本机安装的相应应用。
 在仓库根目录运行以下命令以构建安装包。
 
 ```powershell
-pwsh.exe -NoProfile -File .\installer\build.ps1 -DestinationDirectory .\artifacts -VerifyRecovery
+pwsh.exe -NoProfile -File .\installer\build.ps1 -DestinationDirectory .\artifacts
 ```
 
-脚本在系统临时目录构建 Release 并拉取锁定版本的 ESI，输出 `artifacts\EricWorkHub_Setup_<版本>.exe`。版本来自 `Version.cs`。如需签名，传入 `-SignCertificateThumbprint` 交给 ESI 签名。安装后的应用使用共享的 .NET 10 和 Windows App SDK 1.8 运行时。
+脚本在系统临时目录构建 Release 并拉取锁定版本的 ESI，输出 `artifacts\EricWorkHub_Setup_<版本>.exe`。版本来自 `Version.cs`。传入 `-VerifyRecovery` 可额外验证安装恢复流程。传入 `-SignCertificateThumbprint` 可让 ESI 为安装包签名。
 
 <a name="recent"></a>
 
