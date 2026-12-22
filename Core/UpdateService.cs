@@ -7,6 +7,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Serialization;
+using EricSoftServices.Clients;
 
 namespace EricWorkHub;
 
@@ -20,6 +21,7 @@ internal sealed record UpdateCheck(ReleaseEntry? Release, ReleaseEntry? CurrentR
 internal sealed class UpdateService
 {
     private readonly HttpClient _client;
+    private readonly bool _useService;
     private readonly Func<string> _token;
     private readonly Action<string> _rejectedToken;
     private readonly SemaphoreSlim _fetch = new(1);
@@ -31,6 +33,7 @@ internal sealed class UpdateService
     internal UpdateService(HttpClient? client = null, Func<string>? token = null, Action<string>? rejectedToken = null)
     {
         _client = client ?? DefaultClient;
+        _useService = client == null;
         _token = token ?? (client == null ? () => GitHubCredentials.Token : () => "");
         _rejectedToken = rejectedToken ?? (value => { if (client == null) GitHubCredentials.TrySave("", replaceOnly: value); });
     }
@@ -88,7 +91,9 @@ internal sealed class UpdateService
             {
                 using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{UpdateTransfer.Repository}/releases?per_page=100&page={page}");
                 if (credential.Length != 0) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", credential);
-                using var response = await _client.SendAsync(request, token).ConfigureAwait(false);
+                using var response = _useService && (UpdateClient.IsInstalled || IsInstalled())
+                    ? await UpdateClient.ReleasePageAsync("EricWorkHub", page, credential, null, token).ConfigureAwait(false)
+                    : await _client.SendAsync(request, token).ConfigureAwait(false);
                 if (response.StatusCode == HttpStatusCode.Unauthorized && credential.Length != 0)
                 {
                     LogService.Write("Update", "GitHub rejected the saved token; retrying anonymously", level: LogService.LogLevel.Warn);

@@ -12,6 +12,7 @@
     <Compile Include="$(HubRoot)Core/InstallationPaths.cs" Link="InstallationPaths.cs" />
     <Compile Include="$(HubRoot)Core/InstallOperation.cs" Link="InstallOperation.cs" />
     <Compile Include="$(HubRoot)Core/UpdateTransfer.cs" Link="UpdateTransfer.cs" />
+    <Compile Include="$(HubRoot)Core/EricSoftServicesUpdateClient.cs" Link="EricSoftServicesUpdateClient.cs" />
     <Reference Include="System.Net.Http" />
   </ItemGroup>
 </Project>

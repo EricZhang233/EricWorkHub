@@ -53,14 +53,12 @@ internal static class UpdateWorker
                 try
                 {
                     writer.WriteLine("DOWNLOAD 0");
-                    using var client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
-                    client.DefaultRequestHeaders.UserAgent.ParseAdd("EricWorkHub-Updater");
-                    using (var output = new FileStream(installer, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, true))
-                    {
-                        downloadedHere = true;
-                        await UpdateTransfer.DownloadAsync(client, UpdateTransfer.InstallerUri(version), version, size, digest, output,
-                            percent => writer.WriteLine("DOWNLOAD " + percent.ToString(CultureInfo.InvariantCulture)), operation.Token).ConfigureAwait(false);
-                    }
+                    if (!UpdateTransfer.ValidPackage(UpdateTransfer.InstallerUri(version), version, size, digest) || File.Exists(installer))
+                        throw new InvalidDataException("Invalid update package metadata");
+                    downloadedHere = true;
+                    await EricSoftServices.Clients.UpdateClient.DownloadAsync("EricWorkHub", UpdateTransfer.InstallerUri(version),
+                        size, digest, installer, percent => writer.WriteLine("DOWNLOAD " + percent.ToString(CultureInfo.InvariantCulture)),
+                        operation.Token).ConfigureAwait(false);
                     writer.WriteLine("VERIFY");
                     gate = InstallationPaths.OpenUpdateGate(out bool created);
                     if (!created) throw new IOException("Another installation is in progress");

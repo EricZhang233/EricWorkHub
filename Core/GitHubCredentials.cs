@@ -13,7 +13,28 @@ internal static class GitHubCredentials
 
     internal static string Token
     {
-        get { lock (Gate) return _token ??= Load(); }
+        get
+        {
+            lock (Gate)
+            {
+                try
+                {
+                    if (EricSoftServices.Clients.UpdateClient.IsInstalled)
+                    {
+                        string legacy = _token ??= Load();
+                        string current = EricSoftServices.Clients.UpdateClient.ReadCredential(legacy);
+                        if (legacy.Length != 0) RemoveLegacy();
+                        return current;
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or System.ComponentModel.Win32Exception)
+                {
+                    LogService.Write("Config", "Shared GitHub token unavailable", ex, level: LogService.LogLevel.Warn);
+                    return "";
+                }
+                return _token ??= Load();
+            }
+        }
     }
 
     internal static bool IsValid(string value) => value.Length <= 512
@@ -27,6 +48,13 @@ internal static class GitHubCredentials
             if (replaceOnly != null && Token != replaceOnly) return false;
             try
             {
+                if (EricSoftServices.Clients.UpdateClient.IsInstalled)
+                {
+                    if (!EricSoftServices.Clients.UpdateClient.WriteCredential(value, replaceOnly)) return false;
+                    RemoveLegacy();
+                    LogService.Write("Config", value.Length == 0 ? "Shared GitHub token cleared" : "Shared GitHub token saved");
+                    return true;
+                }
                 using var key = Registry.CurrentUser.CreateSubKey(ConfigService.RegistryPath);
                 if (value.Length == 0) key.DeleteValue(ValueName, false);
                 else key.SetValue(ValueName, Protect(value), RegistryValueKind.Binary);
@@ -34,11 +62,25 @@ internal static class GitHubCredentials
                 LogService.Write("Config", value.Length == 0 ? "GitHub token cleared" : "GitHub token saved");
                 return true;
             }
-            catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            catch (Exception ex) when (ex is CryptographicException or IOException or UnauthorizedAccessException or System.Security.SecurityException or System.ComponentModel.Win32Exception)
             {
                 LogService.Write("Config", "GitHub token save failed", ex, level: LogService.LogLevel.Warn);
                 return false;
             }
+        }
+    }
+
+    private static void RemoveLegacy()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(ConfigService.RegistryPath, writable: true);
+            key?.DeleteValue(ValueName, false);
+            _token = "";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            LogService.Write("Config", "Legacy GitHub token cleanup deferred", ex, level: LogService.LogLevel.Warn);
         }
     }
 

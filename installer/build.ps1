@@ -21,13 +21,14 @@ try {
     git -C $esiSource checkout --quiet --detach $esiRevision
 
     $settings = @{
+        Builder = Join-Path $esiSource 'build-setup.ps1'
         Config = Join-Path $PSScriptRoot 'installer.yaml'
         PayloadPath = Join-Path $artifacts 'bin/EricWorkHub/release_win-x64'
         DestinationPath = Join-Path $destination 'EricWorkHub_Setup_{version}.exe'
         VerifyRecovery = $VerifyRecovery
     }
     if ($SignCertificateThumbprint) { $settings.SignCertificateThumbprint = $SignCertificateThumbprint }
-    & (Join-Path $esiSource 'build-setup.ps1') @settings
+    & (Join-Path $PSScriptRoot 'BuildDependentSetup.ps1') @settings
 } finally {
     $workspace.Refresh()
     if ($workspace.Exists -and $workspace.Parent.FullName -eq [IO.Path]::GetTempPath().TrimEnd('\') -and
