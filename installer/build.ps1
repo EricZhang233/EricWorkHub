@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $esiRepository = 'https://github.com/EricZhang233/EricSoftInstaller.git'
-$esiRevision = '8ff650f8fcbe345c71547ad5b26c95340a313953'
+$esiRevision = '8bef39e90cd8dabd56eefe34696010573c5710da'
 $project = Join-Path $PSScriptRoot '../EricWorkHub.csproj'
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DestinationDirectory)
 $workspace = [IO.Directory]::CreateTempSubdirectory('EricWorkHub-ESI-')
