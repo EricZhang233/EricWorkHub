@@ -8,24 +8,13 @@
 
 仓库所有者于 2026-11-15 明确作出以下裁定，覆盖既有文件与后续功能。
 
-| 母法条目 | 本项目状态 | 需要裁定的范围 |
-| --- | --- | --- |
-| 第 1 条 | 全量适用 | 包含既有文件；工程配置中的组织性 XML 注释按母法例外处理 |
-| 第 6 条 | 本项目豁免 | 不要求 CLI、-help、skill 或将全部说明内置到 CLI；此豁免由所有者明确授权 |
-| 第 7 条 | 全量适用 | 产品业务和各平台适配均编入主程序集，UI 只处理界面。各平台的实现及模型转换位于 `Components/AppPlatform/` 下各自的源码文件，宿主通过 `IAppPlatform` 调用 |
-| 第 8 条 | 全量适用 | `Core/text.cs` 提供统一查找。通用文案放在根目录内嵌的 `text.yaml`，平台专属文案放在各自源码的 `Text` 区域，以 YAML 集中定义并通过平台接口提供 |
-| build-flow.md 与发布模板 | 采用 EricSoftInstaller 打包 | `installer/build.ps1` 使用锁定的 ESI 提交构建 Setup EXE。GitHub Actions 在发布匹配版本的 `v` 标签后构建并附加安装包 |
-| EGL 的独立测试流程 | 采用 | 仓库根目录 dotnet test 为唯一测试入口；普通 build/run 不自动运行测试 |
+- 本项目豁免母法第 6 条，不要求提供 CLI、`-help` 或 `skill`。
+- 参照 EGL 仅限本文明确列出的内容。变更适用范围须由所有者明确裁定。
+- 产品业务和各平台适配均编入主程序集。平台实现及模型转换位于 `Components/AppPlatform/` 下各自的源码文件，宿主通过 `IAppPlatform` 调用。
+- `Core/text.cs` 统一查找文案。平台专属文案在各平台源码的 `Text` 区域以 YAML 定义，通过平台接口提供。
+- 采用 `build-flow.md`、发布模板和 EGL 的独立测试流程。`installer/build.ps1` 锁定 ESI 提交。
 
-其余母法通用条目正常接入。EGL 的其它私有制度不会因为“参照 EGL”而自动成为本项目约定。变更适用范围须有所有者明确的新裁定，不另建或复制母法副本。
-
-### 二、发布说明与规范来源
-
-- 实际发布说明为根目录 `.releasenote.md`，格式以母法 `releasenoteguide.md` 为准。
-- 本仓库不保存发布说明规范的正文副本。
-- 面向用户的发布说明只描述最终行为；开发中的尝试、临时方案和诊断细节不作为发布条目。
-
-### 三、产品范围
+### 二、产品范围
 
 - 启动时按 Windows 界面语言选择文案。中文系统使用中文，其余语言使用英文。
 - 右侧采用一份全局最近文档列表，汇总各平台已安装应用可用的本机记录，独立于左侧平台切换。缺少本机历史时保留云端历史是否存在的未知状态。
@@ -46,7 +35,7 @@
 - 应用与文档列表按稳定标识增量更新，复用项目和图标、保留滚动位置，关闭刷新时的容器过渡动画。
 - Edge 没有历史或没有 PDF 属正常空结果；历史库暂时占用时保留缓存并后台重试，不反复弹出警告。真实损坏或权限异常保留诊断。
 
-### 四、EGL 一致性
+### 三、EGL 一致性
 
 - 日志对照 EricGameLauncher 的 `Core/LogService.cs` 和 `Core/SensitiveText.cs`，仅作应用身份适配；保持格式、级别、队列、操作计时、分卷、保留清理和退出刷新行为一致。
 - 标题栏对照 EGL 的 `UI/MainView` 与 `AppIconService`：内嵌图标、独立拖拽区域、DPI 留白、右下角版本号及更多菜单信息卡片。
@@ -55,25 +44,25 @@
 - 不提供刷新按钮、刷新菜单项或 F5；前台每 7.5 秒重新检测应用并刷新文档，失焦或最小化时停止计时器，从其它应用重新聚焦时立即刷新。扫描互斥，扫描期间的重新聚焦请求合并为一次后续刷新。
 - 验证日志一致性时保留现有源码契约与行为回归，不能以自写的近似模块替代。
 
-### 五、工程、版本与存储
+### 四、工程、版本与存储
 
 - 应用、程序集、构建产物、命名空间和仓库名称统一为 EricWorkHub。
 - 主工程入口为 `EricWorkHub.csproj`，不使用 `.sln` 或 `.slnx` 文件。
 - `Components/AppPlatform/MsOffice.cs` 和 `Components/AppPlatform/ArtCraft.cs` 是独立的源码平台。新增平台在该目录实现 `IAppPlatform` 并提供无参数构造函数，宿主从主程序集发现实现。平台可以有独立的应用、最近记录和管理器，应用标识在所有平台间唯一。移除平台文件后重新构建，宿主随已编译的平台增减分段。
 - 应用探测规则、来源标识和启动目标的优先级由各平台源码决定。宿主接收应用标识、显示信息和有序的启动目标。
 - 版本唯一来源为根目录 `Version.cs`；标题栏、程序集与发布包名均应从该来源取得。
-- 小型窗口布局保存在 `HKCU\Software\EricSoft\EricWorkHub`。日志和缓存使用 `%TEMP%\EricSoft\EricWorkHub`。
-- 新功能、模块与改动接入现有日志服务；不主动将完整文档网址、查询令牌或文档内容写入日志。
+- 窗口布局采用 `devrules.md` 的用户级小配置路径，日志存放在应用缓存的 `log` 子目录。
+- 不主动将完整文档网址、查询令牌或文档内容写入日志。
 - Release 将更新助手内嵌到主程序集，运行更新时才释放到系统缓存。应用内更新仅面向已注册的安装版。助手在原用户会话中下载并验证同一个发布安装包，严格匹配正式发布、版本、地址、长度与 SHA-256，经应用确认退出后再静默安装。
-- ESI 使用 `EricWorkHub` 作为当前用户安装标识。默认目录为 `%LOCALAPPDATA%\Programs\EricSoft\EricWorkHub`。更新助手指定登记目录和 SHA-256，升级使用 `--update`，同版本重装使用 `--repair`。
+- ESI 使用 `EricWorkHub` 作为当前用户安装标识，采用 `devrules.md` 的用户安装路径。更新助手指定登记目录和 SHA-256，升级使用 `--update`，同版本重装使用 `--repair`。
 
-### 六、验证与构建
+### 五、验证与构建
 
 - Debug：`dotnet build EricWorkHub.csproj -c Debug`，应用文件保存在默认 `bin\Debug` 目录下。
 - 运行 `pwsh.exe -NoProfile -File .\installer\build.ps1 -DestinationDirectory .\artifacts -VerifyRecovery` 可构建安装包。产物名为 `EricWorkHub_Setup_<版本>.exe`，应用配置位于 `installer/installer.yaml`。
-- 测试：根目录 `dotnet test`；样本与日志压力数据放在 `%TEMP%\EricSoft\EricWorkHub\tests` 的隔离目录，不打开真实 Office 文档。构建验收的临时文件也使用系统临时目录，结束后清理。
+- 仓库根目录的 `dotnet test` 是唯一测试入口。样本与日志压力数据放在 `%TEMP%\EricSoft\EricWorkHub\tests` 的隔离目录，不打开真实 Office 文档。构建验收的临时文件也使用系统临时目录，结束后清理。
 - 平台专属测试和诊断放在 `Test/AppPlatform/<平台名>/`，目录名与 `Components/AppPlatform/` 下的平台源码文件名对应。测试入口自动发现已编译的套件，移除对应平台源码后也不编译该套件。共享契约测试使用隔离样本。
 - 更新助手源码位于 `Components/Installer/`。
 - 应用内嵌 XBF，使用共享 .NET 10 和 Windows App SDK 运行库。
-- 测试成功不自动提交、推送或发布。仅在准备发布 Release 时运行完整测试，测试失败则停止发布。普通提交、推送和 PR 不自动运行测试。
+- 测试成功不自动提交、推送或发布。
 - 本次会话已停止实机自动化；如继续验证，优先使用隔离样本、代码与微软资料核对，不恢复已停止的实机操作。
