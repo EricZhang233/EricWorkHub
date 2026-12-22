@@ -25,7 +25,7 @@ try {
         VerifyRecovery = $VerifyRecovery
     }
     if ($SignCertificateThumbprint) { $settings.SignCertificateThumbprint = $SignCertificateThumbprint }
-    & "$PSScriptRoot/bootstrap.ps1" @settings
+    & "$PSScriptRoot/installer.ps1" @settings
 } finally {
     $env:TEMP = $previousTemp
     $env:TMP = $previousTmp
