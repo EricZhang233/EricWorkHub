@@ -56,7 +56,7 @@ Office 和 ArtCraft 相关功能依赖本机安装的相应应用。
 pwsh.exe -NoProfile -File .\installer\build.ps1 -DestinationDirectory .\artifacts
 ```
 
-脚本在系统临时目录构建 Release 并拉取锁定版本的 ESI，输出 `artifacts\EricWorkHub_Setup_<版本>.exe`。版本来自 `Version.cs`。传入 `-VerifyRecovery` 可额外验证安装恢复流程。传入 `-SignCertificateThumbprint` 可让 ESI 为安装包签名。
+脚本在独立临时目录构建 Release，按标签拉取 ESI，输出 `artifacts\EricWorkHub_Setup_<版本>.exe`。版本来自 `Version.cs`。传入 `-VerifyRecovery` 可额外验证安装恢复流程。传入 `-SignCertificateThumbprint` 可让 ESI 为安装包签名。
 
 <a name="recent"></a>
 

@@ -12,7 +12,7 @@
 - 参照 EGL 仅限本文明确列出的内容。变更适用范围须由所有者明确裁定。
 - 产品业务和各平台适配均编入主程序集。平台实现及模型转换位于 `Components/AppPlatform/` 下各自的源码文件，宿主通过 `IAppPlatform` 调用。
 - `Core/text.cs` 统一查找文案。平台专属文案在各平台源码的 `Text` 区域以 YAML 定义，通过平台接口提供。
-- 采用 `build-flow.md`、发布模板和 EGL 的独立测试流程。`installer/build.ps1` 锁定 ESI 提交。
+- 采用 `build-flow.md`、发布模板和 EGL 的独立测试流程。
 
 ### 二、产品范围
 

@@ -6,32 +6,31 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
-$esiRepository = 'https://github.com/EricZhang233/EricSoftInstaller.git'
-$esiRevision = '8bef39e90cd8dabd56eefe34696010573c5710da'
 $project = Join-Path $PSScriptRoot '../EricWorkHub.csproj'
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DestinationDirectory)
-$workspace = [IO.Directory]::CreateTempSubdirectory('EricWorkHub-ESI-')
+$scratch = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { Join-Path $PSScriptRoot '../../.temp/EricWorkHub' }
+$scratch = [IO.Directory]::CreateDirectory($scratch).FullName
+$workspace = [IO.Directory]::CreateDirectory((Join-Path $scratch ('esi-' + [guid]::NewGuid().ToString('N'))))
+$previousTemp = $env:TEMP
+$previousTmp = $env:TMP
 try {
+    $env:TEMP = $env:TMP = $workspace.FullName
     $artifacts = Join-Path $workspace.FullName 'artifacts'
     dotnet build $project -c Release --artifacts-path $artifacts | Out-Host
 
-    $esiSource = Join-Path $workspace.FullName 'esi'
-    git init --quiet $esiSource
-    git -C $esiSource fetch --quiet --depth=1 --no-tags $esiRepository $esiRevision
-    git -C $esiSource checkout --quiet --detach $esiRevision
-
     $settings = @{
-        Builder = Join-Path $esiSource 'build-setup.ps1'
         Config = Join-Path $PSScriptRoot 'installer.yaml'
         PayloadPath = Join-Path $artifacts 'bin/EricWorkHub/release_win-x64'
         DestinationPath = Join-Path $destination 'EricWorkHub_Setup_{version}.exe'
         VerifyRecovery = $VerifyRecovery
     }
     if ($SignCertificateThumbprint) { $settings.SignCertificateThumbprint = $SignCertificateThumbprint }
-    & (Join-Path $PSScriptRoot 'BuildDependentSetup.ps1') @settings
+    & "$PSScriptRoot/bootstrap.ps1" @settings
 } finally {
+    $env:TEMP = $previousTemp
+    $env:TMP = $previousTmp
     $workspace.Refresh()
-    if ($workspace.Exists -and $workspace.Parent.FullName -eq [IO.Path]::GetTempPath().TrimEnd('\') -and
+    if ($workspace.Exists -and $workspace.Parent.FullName -eq $scratch -and
         !($workspace.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
         Remove-Item -LiteralPath $workspace.FullName -Recurse -Force
     }
